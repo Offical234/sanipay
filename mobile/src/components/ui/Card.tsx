@@ -11,7 +11,7 @@ import {
 import { Colors } from '../../theme/colors';
 
 interface CardProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 }

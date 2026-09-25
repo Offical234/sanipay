@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../theme/colors';
 
 interface ScreenWrapperProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   title?: string;
   showBack?: boolean;
   onBackPress?: () => void;
