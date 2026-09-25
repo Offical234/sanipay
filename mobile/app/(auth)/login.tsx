@@ -57,7 +57,24 @@ export default function LoginScreen() {
         {error && (
           <View style={styles.errorBanner}>
             <Ionicons name="alert-circle" size={16} color={Colors.error} />
-            <Text style={styles.errorText}>{error}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorText}>{error}</Text>
+              {error.toLowerCase().includes('phone') && error.toLowerCase().includes('verif') && (
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(auth)/verify-otp',
+                      params: { phone: identifier.trim() },
+                    })
+                  }
+                  style={{ marginTop: 6 }}
+                >
+                  <Text style={{ color: Colors.primary, fontWeight: '700', fontSize: 13 }}>
+                    Verify Phone Number →
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         )}
 

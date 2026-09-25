@@ -71,6 +71,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         accessToken: string;
         refreshToken: string;
       }>(Endpoints.login, {
+        identifier: identifier.trim(),
         email: identifier.includes('@') ? identifier.trim() : undefined,
         phone: !identifier.includes('@') ? identifier.trim() : undefined,
         password,

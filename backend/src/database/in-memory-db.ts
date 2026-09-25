@@ -289,10 +289,94 @@ const SEED_CABLE_PROVIDERS = [
   { id: 'cable-startimes', code: 'STARTIMES', name: 'StarTimes', convenienceFeeKobo: 10000n, isActive: true },
 ];
 
+const SEED_HASH =
+  '$argon2id$v=19$m=65536,t=3,p=4$Oj3kaw68rOGclrOMPLrYUw$AMDBYShKIi4ApLmfzC3ZZ3whdI80GXyRD87mKxijmkk'; // 12345Zxcb
+
+const SEED_USERS = [
+  {
+    id: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
+    email: 'muhammadsanirabiu41@gmail.com',
+    phone: '08123226854',
+    passwordHash: SEED_HASH,
+    transactionPinHash: SEED_HASH,
+    role: 'CUSTOMER',
+    status: 'ACTIVE',
+    isEmailVerified: true,
+    isPhoneVerified: true,
+    referralCode: 'SANIPAY01',
+    failedLoginAttempts: 0,
+    lockoutUntil: null,
+    lastLoginAt: new Date(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'user-demo-002',
+    email: 'demo@sanipay.ng',
+    phone: '08012345678',
+    passwordHash: SEED_HASH,
+    transactionPinHash: SEED_HASH,
+    role: 'CUSTOMER',
+    status: 'ACTIVE',
+    isEmailVerified: true,
+    isPhoneVerified: true,
+    referralCode: 'DEMO002',
+    failedLoginAttempts: 0,
+    lockoutUntil: null,
+    lastLoginAt: new Date(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
+const SEED_PROFILES = [
+  {
+    id: 'profile-001',
+    userId: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
+    fullName: 'Muhammad Sani Rabiu',
+    bvnVerified: true,
+    ninVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'profile-002',
+    userId: 'user-demo-002',
+    fullName: 'Demo Customer',
+    bvnVerified: false,
+    ninVerified: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
+const SEED_WALLETS = [
+  {
+    id: 'wallet-001',
+    userId: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
+    balanceKobo: 5000000n, // ₦50,000
+    ledgerBalanceKobo: 5000000n,
+    currency: 'NGN',
+    isLocked: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'wallet-002',
+    userId: 'user-demo-002',
+    balanceKobo: 2500000n, // ₦25,000
+    ledgerBalanceKobo: 2500000n,
+    currency: 'NGN',
+    isLocked: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
 export const inMemoryDb = {
-  user: new InMemoryTable<any>(),
-  userProfile: new InMemoryTable<any>(),
-  wallet: new InMemoryTable<any>(),
+  user: new InMemoryTable<any>(SEED_USERS),
+  userProfile: new InMemoryTable<any>(SEED_PROFILES),
+  wallet: new InMemoryTable<any>(SEED_WALLETS),
   walletTransaction: new InMemoryTable<any>(),
   transaction: new InMemoryTable<any>(),
   transactionItem: new InMemoryTable<any>(),
