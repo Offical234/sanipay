@@ -31,6 +31,7 @@ interface AuthState {
     email: string;
     phone: string;
     password: string;
+    transactionPin: string;
     referralCode?: string;
   }) => Promise<boolean>;
   logout: () => Promise<void>;
@@ -84,23 +85,29 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  register: async ({ fullName, email, phone, password, referralCode }) => {
+  register: async ({ fullName, email, phone, password, transactionPin, referralCode }) => {
     set({ isLoading: true, error: null });
     try {
       const data = await api.post<{
         user: User;
         accessToken: string;
         refreshToken: string;
+        requiresPhoneVerification?: boolean;
       }>(Endpoints.register, {
         fullName: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),
         password,
+        transactionPin: transactionPin.trim(),
         referralCode: referralCode?.trim() || undefined,
       });
-      await storage.saveTokens(data.accessToken, data.refreshToken);
-      await storage.saveUserJson(JSON.stringify(data.user));
-      set({ user: data.user, isAuthenticated: true, isLoading: false });
+      if (data.accessToken && data.user) {
+        await storage.saveTokens(data.accessToken, data.refreshToken);
+        await storage.saveUserJson(JSON.stringify(data.user));
+        set({ user: data.user, isAuthenticated: true, isLoading: false });
+      } else {
+        set({ isLoading: false });
+      }
       return true;
     } catch (e: unknown) {
       set({ isLoading: false, error: (e as Error).message });

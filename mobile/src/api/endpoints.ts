@@ -1,6 +1,23 @@
+import { Platform } from 'react-native';
+
 // All API endpoints — matches NestJS backend controllers
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000/api/v1';
+const getDefaultApiBaseUrl = (): string => {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.location?.hostname) {
+      return `http://${window.location.hostname}:3000/api/v1`;
+    }
+    return 'http://localhost:3000/api/v1';
+  }
+  if (Platform.OS === 'android') {
+    return 'http://10.0.2.2:3000/api/v1';
+  }
+  return 'http://localhost:3000/api/v1';
+};
+
+export const API_BASE_URL = getDefaultApiBaseUrl();
 
 export const Endpoints = {
   // Auth

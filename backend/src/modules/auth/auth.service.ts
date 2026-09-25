@@ -104,10 +104,25 @@ export class AuthService {
     const otp = this.otpService.generate(`phone_verify:${phone}`);
     this.logger.log(`Registration OTP dispatched for ${phone} [sandbox/dev: ${otp}]`);
 
+    const tokens = await this.generateTokens(user.id, user.email, user.role);
+
     return {
       message: 'Registration successful. Please verify your phone number with the OTP sent.',
       userId: user.id,
       requiresPhoneVerification: true,
+      user: {
+        id: user.id,
+        fullName: fullName.trim(),
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        isPhoneVerified: user.isPhoneVerified,
+        hasTransactionPin: true,
+        referralCode: user.referralCode,
+        createdAt: user.createdAt,
+      },
+      ...tokens,
     };
   }
 
@@ -121,7 +136,10 @@ export class AuthService {
       throw new BadRequestException(result.reason);
     }
 
-    const user = await this.prisma.user.findUnique({ where: { phone } });
+    const user = await this.prisma.user.findUnique({
+      where: { phone },
+      include: { profile: true },
+    });
     if (!user) throw new NotFoundException('User not found.');
 
     await this.prisma.user.update({
@@ -133,6 +151,18 @@ export class AuthService {
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     return {
       message: 'Phone number verified successfully. You are now logged in.',
+      user: {
+        id: user.id,
+        fullName: user.profile?.fullName || user.email.split('@')[0],
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        isPhoneVerified: true,
+        hasTransactionPin: !!user.transactionPinHash,
+        referralCode: user.referralCode,
+        createdAt: user.createdAt,
+      },
       ...tokens,
     };
   }
@@ -223,9 +253,26 @@ export class AuthService {
       );
     }
 
+    const userWithProfile = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      include: { profile: true },
+    });
+
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     return {
       message: 'Login successful.',
+      user: {
+        id: user.id,
+        fullName: userWithProfile?.profile?.fullName || user.email.split('@')[0],
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        isPhoneVerified: user.isPhoneVerified,
+        hasTransactionPin: !!user.transactionPinHash,
+        referralCode: user.referralCode,
+        createdAt: user.createdAt,
+      },
       ...tokens,
     };
   }
