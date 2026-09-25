@@ -8,21 +8,66 @@ const STORAGE_KEYS = {
   userJson: 'sanipay_user_json',
 };
 
-// ─── Storage Helpers ───────────────────────────────────────────────────────────
+import { Platform } from 'react-native';
+
+const isWeb = Platform.OS === 'web';
+
+// ─── Storage Helpers (Web localStorage + Native SecureStore) ─────────────────
 export const storage = {
-  getAccessToken: () => SecureStore.getItemAsync(STORAGE_KEYS.accessToken),
-  getRefreshToken: () => SecureStore.getItemAsync(STORAGE_KEYS.refreshToken),
-  getUserJson: () => SecureStore.getItemAsync(STORAGE_KEYS.userJson),
-  saveTokens: async (access: string, refresh: string) => {
+  getAccessToken: async (): Promise<string | null> => {
+    if (isWeb) {
+      return typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.accessToken) : null;
+    }
+    return SecureStore.getItemAsync(STORAGE_KEYS.accessToken);
+  },
+  getRefreshToken: async (): Promise<string | null> => {
+    if (isWeb) {
+      return typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.refreshToken) : null;
+    }
+    return SecureStore.getItemAsync(STORAGE_KEYS.refreshToken);
+  },
+  getUserJson: async (): Promise<string | null> => {
+    if (isWeb) {
+      return typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.userJson) : null;
+    }
+    return SecureStore.getItemAsync(STORAGE_KEYS.userJson);
+  },
+  saveTokens: async (access: string, refresh: string): Promise<void> => {
+    if (isWeb) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEYS.accessToken, access);
+        localStorage.setItem(STORAGE_KEYS.refreshToken, refresh);
+      }
+      return;
+    }
     await SecureStore.setItemAsync(STORAGE_KEYS.accessToken, access);
     await SecureStore.setItemAsync(STORAGE_KEYS.refreshToken, refresh);
   },
-  saveUserJson: (json: string) =>
-    SecureStore.setItemAsync(STORAGE_KEYS.userJson, json),
-  clearAll: async () => {
-    await SecureStore.deleteItemAsync(STORAGE_KEYS.accessToken);
-    await SecureStore.deleteItemAsync(STORAGE_KEYS.refreshToken);
-    await SecureStore.deleteItemAsync(STORAGE_KEYS.userJson);
+  saveUserJson: async (json: string): Promise<void> => {
+    if (isWeb) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEYS.userJson, json);
+      }
+      return;
+    }
+    await SecureStore.setItemAsync(STORAGE_KEYS.userJson, json);
+  },
+  clearAll: async (): Promise<void> => {
+    if (isWeb) {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEYS.accessToken);
+        localStorage.removeItem(STORAGE_KEYS.refreshToken);
+        localStorage.removeItem(STORAGE_KEYS.userJson);
+      }
+      return;
+    }
+    try {
+      await SecureStore.deleteItemAsync(STORAGE_KEYS.accessToken);
+      await SecureStore.deleteItemAsync(STORAGE_KEYS.refreshToken);
+      await SecureStore.deleteItemAsync(STORAGE_KEYS.userJson);
+    } catch {
+      // Ignored if keys do not exist
+    }
   },
 };
 
