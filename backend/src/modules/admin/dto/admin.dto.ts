@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { UserStatus, TransactionType, TransactionStatus } from '@prisma/client';
+import { UserStatus, TransactionType, TransactionStatus, ActorType } from '@prisma/client';
 
 // ─────────────────────────── PAGINATION ──────────────────────────────────────
 
@@ -166,4 +166,38 @@ export class UpsertSystemSettingDto {
   @IsOptional()
   @IsString()
   description?: string;
+}
+
+// ─────────────────────────── AUDIT LOG QUERY ─────────────────────────────────
+
+export class AuditLogQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: ActorType, description: 'Filter by actor type (ADMIN, USER, SYSTEM)' })
+  @IsOptional()
+  @IsEnum(ActorType)
+  actorType?: ActorType;
+
+  @ApiPropertyOptional({ description: 'Filter by actor UUID' })
+  @IsOptional()
+  @IsString()
+  actorId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by action string (e.g. USER_STATUS_CHANGED, MANUAL_REFUND)' })
+  @IsOptional()
+  @IsString()
+  action?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by target entity (e.g. User, Transaction, Network)' })
+  @IsOptional()
+  @IsString()
+  targetEntity?: string;
+
+  @ApiPropertyOptional({ description: 'ISO date — filter from this date' })
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'ISO date — filter to this date' })
+  @IsOptional()
+  @IsString()
+  endDate?: string;
 }

@@ -150,3 +150,46 @@ export interface SystemSetting {
   isSecret: boolean;
   updatedAt: string;
 }
+
+export interface SupportMessage {
+  id: string;
+  senderId: string;
+  senderType: 'USER' | 'ADMIN';
+  message: string;
+  attachments?: Record<string, any> | null;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  userId: string;
+  subject: string;
+  category: 'AIRTIME' | 'DATA' | 'ELECTRICITY' | 'CABLE_TV' | 'WALLET' | 'GENERAL';
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  transactionId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string | null;
+  user?: {
+    email: string;
+    phone: string;
+    profile?: { fullName: string | null } | null;
+  };
+  messages?: SupportMessage[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorType: 'USER' | 'ADMIN' | 'SYSTEM';
+  action: string;
+  targetEntity: string;
+  targetId: string | null;
+  oldValues: Record<string, any> | null;
+  newValues: Record<string, any> | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}

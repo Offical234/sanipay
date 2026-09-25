@@ -2,7 +2,7 @@
 
 [![NestJS](https://img.shields.io/badge/NestJS-11.0-E0234E?style=flat-square&logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.1-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev/)
+[![React Native](https://img.shields.io/badge/React_Native-Expo_SDK_57-000000?style=flat-square&logo=expo&logoColor=white)](https://expo.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.4-2D3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -17,7 +17,7 @@ SaniPay is an enterprise-grade, high-throughput digital services and Virtual Top
 
 ```
                           ┌─────────────────────────────┐
-                          │   Flutter Cross-Platform    │
+                          │   React Native (Expo) App   │
                           │   Mobile App (iOS/Android)  │
                           └──────────────┬──────────────┘
                                          │ HTTPS / REST (api/v1)
@@ -52,9 +52,9 @@ SaniPay is an enterprise-grade, high-throughput digital services and Virtual Top
 3. **Multi-Role Administrative Cockpit**
    - Next.js 16 App Router dashboard featuring dark glassmorphic styling, live KPI tickers, telecom pricing tables, user management, and refund processing with maker-checker security controls.
 
-4. **Modern Flutter Cross-Platform Client**
-   - Riverpod state architecture with GoRouter declarative navigation.
-   - Local authentication (Biometrics), Secure Storage, offline network retry with Dio interceptors, and Nigerian phone prefix detection.
+4. **Modern React Native & Expo Mobile Client**
+   - Expo Router file-based routing architecture with root auth guards, bottom tabs, and service stacks.
+   - Zustand global state stores, Axios client with Bearer auth, automatic token refresh, and Expo SecureStore encryption.
 
 ---
 
@@ -84,10 +84,12 @@ sanipay/
 │   ├── ...
 │   ├── PHASE_13_MOBILE_APP_ARCHITECTURE.md
 │   └── PHASE_14_DEPLOYMENT_DEVOPS_AND_MONITORING.md
-├── mobile/                  # Flutter Cross-Platform Mobile Client
-│   ├── lib/core/            # Theme, Dio network layer, router, storage, helpers
-│   ├── lib/features/        # Domain modules (Auth, Wallet, Airtime, Data, Bills)
-│   └── test/                # Flutter unit & widget tests
+├── mobile/                  # React Native / Expo Mobile Client (iOS & Android)
+│   ├── app/                 # Expo Router file-based screens (Auth, App tabs & services)
+│   ├── src/api/             # Axios client, interceptors & backend endpoint constants
+│   ├── src/components/      # Reusable UI primitives (Button, Card, Input, ScreenWrapper)
+│   ├── src/stores/          # Zustand global stores (Auth, Wallet, Transactions, Notifications)
+│   └── src/theme/           # Design system tokens and dark palette
 └── .env.example             # Complete environment configuration template
 ```
 
@@ -129,6 +131,7 @@ You can run monorepo-wide operations directly from the root directory:
 | :--- | :--- |
 | `npm run dev:backend` | Start NestJS backend in hot-reload watch mode |
 | `npm run dev:admin` | Start Next.js admin dashboard in dev mode |
+| `npm run dev:mobile` | Start Expo mobile app dev server |
 | `npm run build:all` | Build both backend API and admin frontend |
 | `npm run test:backend` | Execute all 93 backend unit tests |
 | `npm run prisma:generate` | Generate Prisma client code |
@@ -190,22 +193,22 @@ npm run build
 
 ### 3. Mobile Client (`mobile/`)
 
-Prerequisites: Flutter 3.19+ & Dart 3.3+.
+Prerequisites: Node.js 20+, Expo Go app (on physical phone) or Android / iOS emulator.
 
 ```bash
 cd mobile
 
-# Fetch Flutter dependencies
-flutter pub get
+# Install dependencies
+npm install
 
-# Run analyzer
-flutter analyze
+# Run TypeScript strict type-check
+npx tsc --noEmit
 
-# Run unit tests
-flutter test
+# Launch Expo development server (scan QR with Expo Go or press 'a' for Android / 'i' for iOS)
+npx expo start
 
-# Launch debug app on connected device / emulator
-flutter run
+# Standalone builds (APK for Android / IPA for iOS via EAS)
+npx eas build -p android --profile preview
 ```
 
 ---
@@ -230,15 +233,15 @@ Continuous integration pipelines are configured in `.github/workflows/`:
 
 - **Backend CI (`backend-ci.yml`)**: Linting, Prisma client generation, Jest unit tests (93 tests across 11 suites), and compilation.
 - **Admin CI (`admin-ci.yml`)**: TypeScript verification and Next.js standalone static generation.
-- **Mobile CI (`mobile-ci.yml`)**: Dart static analysis and Flutter widget/unit testing.
+- **Mobile CI (`mobile-ci.yml`)**: TypeScript strict type-checking (`npx tsc --noEmit`).
 
 To run tests locally:
 ```bash
 # Backend unit tests
 cd backend && npm test
 
-# Mobile unit tests
-cd mobile && flutter test
+# Mobile type-check
+cd mobile && npx tsc --noEmit
 ```
 
 ---

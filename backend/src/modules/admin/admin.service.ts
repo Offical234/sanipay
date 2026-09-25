@@ -16,6 +16,7 @@ import {
   RefundQueryDto,
   AdminTransactionQueryDto,
   UpsertSystemSettingDto,
+  AuditLogQueryDto,
 } from './dto/admin.dto';
 
 @Injectable()
@@ -746,6 +747,74 @@ export class AdminService {
         key: setting.key,
         value: setting.isSecret ? '***' : setting.value,
         description: setting.description,
+      },
+    };
+  }
+
+  // ──────────────────────────── AUDIT LOGS ──────────────────────────────────
+
+  async listAuditLogs(query: AuditLogQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.AuditLogWhereInput = {};
+
+    if (query.actorType) {
+      where.actorType = query.actorType;
+    }
+
+    if (query.actorId) {
+      where.actorId = query.actorId;
+    }
+
+    if (query.action) {
+      where.action = { contains: query.action, mode: 'insensitive' };
+    }
+
+    if (query.targetEntity) {
+      where.targetEntity = { contains: query.targetEntity, mode: 'insensitive' };
+    }
+
+    if (query.startDate || query.endDate) {
+      where.createdAt = {};
+      if (query.startDate) where.createdAt.gte = new Date(query.startDate);
+      if (query.endDate) where.createdAt.lte = new Date(query.endDate);
+    }
+
+    const [totalCount, logs] = await Promise.all([
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const totalPages = Math.ceil(totalCount / limit);
+
+    return {
+      message: 'Audit logs retrieved successfully',
+      data: logs.map((log) => ({
+        id: log.id,
+        actorId: log.actorId,
+        actorType: log.actorType,
+        action: log.action,
+        targetEntity: log.targetEntity,
+        targetId: log.targetId,
+        oldValues: log.oldValues,
+        newValues: log.newValues,
+        ipAddress: log.ipAddress,
+        userAgent: log.userAgent,
+        createdAt: log.createdAt,
+      })),
+      meta: {
+        page,
+        limit,
+        totalCount,
+        totalPages,
+        hasNextPage: page < totalPages,
       },
     };
   }

@@ -20,14 +20,27 @@ export class HealthController {
       dbStatus = 'degraded_or_offline';
     }
 
+    const mem = process.memoryUsage();
+    const toMB = (bytes: number) => Math.round((bytes / 1024 / 1024) * 100) / 100;
+
     return {
-      status: 'ok',
+      status: dbStatus === 'healthy' ? 'ok' : 'degraded',
       service: 'SaniPay Backend API',
       version: '1.0.0',
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
       database: dbStatus,
       environment: process.env.NODE_ENV || 'development',
+      runtime: {
+        node: process.version,
+        platform: process.platform,
+        arch: process.arch,
+      },
+      memory: {
+        heapUsedMb: toMB(mem.heapUsed),
+        heapTotalMb: toMB(mem.heapTotal),
+        rssMb: toMB(mem.rss),
+      },
     };
   }
 }

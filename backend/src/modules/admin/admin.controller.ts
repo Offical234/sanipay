@@ -29,6 +29,7 @@ import {
   RefundQueryDto,
   AdminTransactionQueryDto,
   UpsertSystemSettingDto,
+  AuditLogQueryDto,
 } from './dto/admin.dto';
 
 @ApiTags('Admin Console & Operations')
@@ -196,5 +197,15 @@ export class AdminController {
   ) {
     dto.key = key;
     return this.adminService.upsertSystemSetting(admin.id, dto);
+  }
+
+  // ──────────────────────────── AUDIT LOGS ──────────────────────────────────
+
+  @Get('audit-logs')
+  @Roles('SUPER_ADMIN')
+  @ApiOperation({ summary: 'Search and inspect immutable audit trail of administrative actions' })
+  @ApiResponse({ status: 200, description: 'Audit logs retrieved successfully' })
+  async listAuditLogs(@Query() query: AuditLogQueryDto) {
+    return this.adminService.listAuditLogs(query);
   }
 }

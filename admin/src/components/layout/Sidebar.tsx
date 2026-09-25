@@ -13,6 +13,8 @@ import {
   LogOut,
   Zap,
   ShieldCheck,
+  Headphones,
+  ShieldAlert,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getStoredUser, clearAuthSession } from '@/lib/auth';
@@ -23,6 +25,8 @@ const NAV_ITEMS = [
   { label: 'Transactions', href: '/transactions', icon: ReceiptText },
   { label: 'Refunds', href: '/refunds', icon: RotateCcw },
   { label: 'Pricing & Margins', href: '/pricing', icon: BadgePercent },
+  { label: 'Support Tickets', href: '/support', icon: Headphones },
+  { label: 'Audit Logs', href: '/audit-logs', icon: ShieldAlert },
   { label: 'System Settings', href: '/settings', icon: Sliders },
 ];
 
