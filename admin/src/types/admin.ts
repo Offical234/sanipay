@@ -193,3 +193,31 @@ export interface AuditLogEntry {
   userAgent: string | null;
   createdAt: string;
 }
+
+export interface ExamPinService {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  costPriceKobo: string;
+  costPriceFormatted: string;
+  sellingPriceKobo: string;
+  sellingPriceFormatted: string;
+  marginKobo: string;
+  marginFormatted: string;
+  stockAvailable: number;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface UtilityProviderPricing {
+  id: string;
+  code: string;
+  name: string;
+  type: 'ELECTRICITY' | 'CABLE_TV';
+  convenienceFeeKobo: string;
+  convenienceFeeFormatted: string;
+  isActive: boolean;
+  updatedAt?: string;
+}
+

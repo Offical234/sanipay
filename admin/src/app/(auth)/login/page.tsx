@@ -31,6 +31,7 @@ export default function LoginPage() {
 
     try {
       const res: any = await api.post('/auth/login', {
+        identifier: email.trim(),
         email: email.trim(),
         password,
       });

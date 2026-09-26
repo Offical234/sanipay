@@ -1,11 +1,16 @@
-import { IsString, IsNotEmpty, Matches, MinLength, MaxLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, Matches, MinLength, MaxLength, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class LoginDto {
-  @ApiProperty({ example: 'musa@example.com', description: 'Email or Nigerian phone number' })
+  @ApiPropertyOptional({ example: 'musa@example.com', description: 'Email or Nigerian phone number' })
   @IsString()
-  @IsNotEmpty()
-  identifier: string;
+  @IsOptional()
+  identifier?: string;
+
+  @ApiPropertyOptional({ example: 'musa@example.com', description: 'Email address' })
+  @IsString()
+  @IsOptional()
+  email?: string;
 
   @ApiProperty({ example: 'Str0ngP@ssw0rd!' })
   @IsString()

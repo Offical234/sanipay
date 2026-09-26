@@ -17,7 +17,12 @@ import {
   AdminTransactionQueryDto,
   UpsertSystemSettingDto,
   AuditLogQueryDto,
+  UpdateExamPinDto,
+  CreateExamPinDto,
+  UpdateUtilityFeeDto,
+  AdjustWalletBalanceDto,
 } from './dto/admin.dto';
+import { inMemoryDb } from '../../database/in-memory-db';
 
 @Injectable()
 export class AdminService {
@@ -815,6 +820,298 @@ export class AdminService {
         totalCount,
         totalPages,
         hasNextPage: page < totalPages,
+      },
+    };
+  }
+
+  // ──────────────────────────── EXAM PIN MANAGEMENT ──────────────────────────
+
+  async listExamPins() {
+    const table = (this.prisma as any).examPin || inMemoryDb.examPin;
+    const pins = await table.findMany({
+      orderBy: { code: 'asc' },
+    });
+
+    const formatKobo = (k: bigint | number) =>
+      `₦${(Number(k) / 100).toLocaleString('en-NG', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
+    return {
+      message: 'Exam PIN services retrieved successfully',
+      data: pins.map((p: any) => {
+        const cost = Number(p.costPriceKobo);
+        const sell = Number(p.sellingPriceKobo);
+        const margin = sell - cost;
+        return {
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          description: p.description,
+          costPriceKobo: p.costPriceKobo.toString(),
+          costPriceFormatted: formatKobo(p.costPriceKobo),
+          sellingPriceKobo: p.sellingPriceKobo.toString(),
+          sellingPriceFormatted: formatKobo(p.sellingPriceKobo),
+          marginKobo: margin.toString(),
+          marginFormatted: formatKobo(margin),
+          stockAvailable: p.stockAvailable ?? 0,
+          isActive: p.isActive,
+          updatedAt: p.updatedAt,
+        };
+      }),
+    };
+  }
+
+  async createExamPin(adminId: string, dto: CreateExamPinDto) {
+    const table = (this.prisma as any).examPin || inMemoryDb.examPin;
+    const existing = await table.findFirst({
+      where: { code: dto.code.toUpperCase() },
+    });
+    if (existing) {
+      throw new ConflictException(`Exam PIN with code ${dto.code} already exists.`);
+    }
+
+    const newPin = await table.create({
+      data: {
+        code: dto.code.toUpperCase(),
+        name: dto.name,
+        description: dto.description || '',
+        costPriceKobo: BigInt(dto.costPriceKobo),
+        sellingPriceKobo: BigInt(dto.sellingPriceKobo),
+        stockAvailable: dto.stockAvailable ?? 100,
+        isActive: dto.isActive ?? true,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminId,
+        actorType: 'ADMIN',
+        action: 'EXAM_PIN_CREATED',
+        targetEntity: 'ExamPin',
+        targetId: newPin.id,
+        newValues: { code: newPin.code, name: newPin.name, sellingPriceKobo: dto.sellingPriceKobo },
+      },
+    });
+
+    return {
+      message: `Exam PIN package ${newPin.name} created successfully`,
+      data: newPin,
+    };
+  }
+
+  async updateExamPin(adminId: string, id: string, dto: UpdateExamPinDto) {
+    const table = (this.prisma as any).examPin || inMemoryDb.examPin;
+    const existing = await table.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Exam PIN ${id} not found`);
+    }
+
+    const data: any = {};
+    if (dto.sellingPriceKobo !== undefined) data.sellingPriceKobo = BigInt(dto.sellingPriceKobo);
+    if (dto.costPriceKobo !== undefined) data.costPriceKobo = BigInt(dto.costPriceKobo);
+    if (dto.stockAvailable !== undefined) data.stockAvailable = dto.stockAvailable;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.description !== undefined) data.description = dto.description;
+
+    const updated = await table.update({
+      where: { id },
+      data,
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminId,
+        actorType: 'ADMIN',
+        action: 'EXAM_PIN_UPDATED',
+        targetEntity: 'ExamPin',
+        targetId: id,
+        oldValues: {
+          sellingPriceKobo: existing.sellingPriceKobo?.toString(),
+          costPriceKobo: existing.costPriceKobo?.toString(),
+          stockAvailable: existing.stockAvailable,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          ...data,
+          sellingPriceKobo: data.sellingPriceKobo?.toString(),
+          costPriceKobo: data.costPriceKobo?.toString(),
+        },
+      },
+    });
+
+    return {
+      message: `${updated.name} pricing and stock updated successfully`,
+      data: updated,
+    };
+  }
+
+  // ──────────────────────────── UTILITIES & BILL PRICING ─────────────────────
+
+  async listUtilities() {
+    const formatKobo = (k: bigint | number) =>
+      `₦${(Number(k) / 100).toLocaleString('en-NG', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
+    const [electricity, cable] = await Promise.all([
+      this.prisma.electricityProvider.findMany({ orderBy: { name: 'asc' } }),
+      this.prisma.cableProvider.findMany({ orderBy: { name: 'asc' } }),
+    ]);
+
+    return {
+      message: 'Utility providers pricing retrieved successfully',
+      data: {
+        electricity: electricity.map((e) => ({
+          id: e.id,
+          code: e.code,
+          name: e.name,
+          type: 'ELECTRICITY',
+          convenienceFeeKobo: e.convenienceFeeKobo.toString(),
+          convenienceFeeFormatted: formatKobo(e.convenienceFeeKobo),
+          isActive: e.isActive,
+        })),
+        cable: cable.map((c) => ({
+          id: c.id,
+          code: c.code,
+          name: c.name,
+          type: 'CABLE_TV',
+          convenienceFeeKobo: c.convenienceFeeKobo.toString(),
+          convenienceFeeFormatted: formatKobo(c.convenienceFeeKobo),
+          isActive: c.isActive,
+        })),
+      },
+    };
+  }
+
+  async updateUtilityFee(adminId: string, type: string, id: string, dto: UpdateUtilityFeeDto) {
+    const table: any = type.toLowerCase() === 'cable' ? this.prisma.cableProvider : this.prisma.electricityProvider;
+    const existing = await table.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Provider ${id} not found`);
+    }
+
+    const data: any = {
+      convenienceFeeKobo: BigInt(dto.convenienceFeeKobo),
+    };
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+
+    const updated = await table.update({
+      where: { id },
+      data,
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminId,
+        actorType: 'ADMIN',
+        action: `${type.toUpperCase()}_FEE_UPDATED`,
+        targetEntity: `${type.toUpperCase()}_PROVIDER`,
+        targetId: id,
+        oldValues: { convenienceFeeKobo: existing.convenienceFeeKobo?.toString(), isActive: existing.isActive },
+        newValues: { convenienceFeeKobo: dto.convenienceFeeKobo.toString(), isActive: dto.isActive },
+      },
+    });
+
+    return {
+      message: `${updated.name} fee updated to ₦${(dto.convenienceFeeKobo / 100).toFixed(2)}`,
+      data: updated,
+    };
+  }
+
+  // ──────────────────────────── USER WALLET ADJUSTMENT ───────────────────────
+
+  async adjustUserWallet(adminId: string, userId: string, dto: AdjustWalletBalanceDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { wallet: true, profile: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.wallet) throw new NotFoundException('User wallet not initialized');
+
+    const amountKobo = BigInt(dto.amountKobo);
+    const balanceBefore = user.wallet.balanceKobo;
+
+    if (dto.type === 'DEBIT' && balanceBefore < amountKobo) {
+      throw new BadRequestException(
+        `Insufficient balance to debit. Available: ₦${(Number(balanceBefore) / 100).toFixed(2)}`,
+      );
+    }
+
+    const balanceAfter = dto.type === 'CREDIT' ? balanceBefore + amountKobo : balanceBefore - amountKobo;
+    const ref = `SP_ADJ_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.wallet.update({
+        where: { id: user.wallet!.id },
+        data: {
+          balanceKobo: balanceAfter,
+          ledgerBalanceKobo: balanceAfter,
+        },
+      });
+
+      const adjTx = await tx.transaction.create({
+        data: {
+          userId,
+          reference: ref,
+          idempotencyKey: ref,
+          type: 'WALLET_TRANSFER',
+          status: 'SUCCESS',
+          amountKobo,
+          feeKobo: 0n,
+          discountKobo: 0n,
+          netAmountKobo: amountKobo,
+          providerName: 'ADMIN_MANUAL',
+          metadata: {
+            adjustmentType: dto.type,
+            reason: dto.reason,
+            adjustedBy: adminId,
+          },
+        },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: user.wallet!.id,
+          transactionId: adjTx.id,
+          type: dto.type,
+          amountKobo,
+          balanceBeforeKobo: balanceBefore,
+          balanceAfterKobo: balanceAfter,
+          description: `Admin manual ${dto.type.toLowerCase()}: ${dto.reason}`,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          actorType: 'ADMIN',
+          action: `USER_WALLET_${dto.type}`,
+          targetEntity: 'User',
+          targetId: userId,
+          oldValues: { balanceKobo: balanceBefore.toString() },
+          newValues: {
+            balanceKobo: balanceAfter.toString(),
+            adjustmentAmount: amountKobo.toString(),
+            type: dto.type,
+            reason: dto.reason,
+          },
+        },
+      });
+    });
+
+    return {
+      message: `User wallet successfully ${dto.type === 'CREDIT' ? 'credited' : 'debited'} with ₦${(
+        dto.amountKobo / 100
+      ).toFixed(2)}.`,
+      data: {
+        userId,
+        balanceBeforeFormatted: `₦${(Number(balanceBefore) / 100).toFixed(2)}`,
+        balanceAfterFormatted: `₦${(Number(balanceAfter) / 100).toFixed(2)}`,
+        amountFormatted: `₦${(dto.amountKobo / 100).toFixed(2)}`,
+        type: dto.type,
       },
     };
   }

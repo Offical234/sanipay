@@ -44,6 +44,14 @@ export default function UsersPage() {
   const [statusReason, setStatusReason] = useState('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
+  // Wallet Adjustment Modal State
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [selectedUserForWallet, setSelectedUserForWallet] = useState<AdminUser | null>(null);
+  const [adjustAmountKobo, setAdjustAmountKobo] = useState<number>(100000);
+  const [adjustType, setAdjustType] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
+  const [adjustReason, setAdjustReason] = useState('');
+  const [isAdjustingWallet, setIsAdjustingWallet] = useState(false);
+
   const { success: toastSuccess, error: toastError } = useToast();
 
   const fetchUsers = useCallback(async () => {
@@ -95,6 +103,39 @@ export default function UsersPage() {
       toastError(err instanceof ApiError ? err.message : 'Failed to update user status');
     } finally {
       setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleOpenWalletModal = (user: AdminUser) => {
+    setSelectedUserForWallet(user);
+    setAdjustAmountKobo(100000);
+    setAdjustType('CREDIT');
+    setAdjustReason('');
+    setWalletModalOpen(true);
+  };
+
+  const handleConfirmWalletAdjustment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUserForWallet) return;
+    if (!adjustReason.trim()) {
+      toastError('Please provide a reason for this ledger adjustment');
+      return;
+    }
+
+    setIsAdjustingWallet(true);
+    try {
+      const res: any = await api.post(`/admin/users/${selectedUserForWallet.id}/adjust-wallet`, {
+        amountKobo: Number(adjustAmountKobo),
+        type: adjustType,
+        reason: adjustReason.trim(),
+      });
+      toastSuccess(res.message || 'User wallet adjusted successfully');
+      setWalletModalOpen(false);
+      fetchUsers();
+    } catch (err: any) {
+      toastError(err instanceof ApiError ? err.message : 'Failed to adjust user wallet');
+    } finally {
+      setIsAdjustingWallet(false);
     }
   };
 
@@ -241,23 +282,34 @@ export default function UsersPage() {
                   </td>
 
                   <td className="py-3.5 px-5 text-right">
-                    <Button
-                      variant={u.status === 'ACTIVE' ? 'danger' : 'outline'}
-                      size="sm"
-                      onClick={() => handleOpenStatusModal(u)}
-                    >
-                      {u.status === 'ACTIVE' ? (
-                        <>
-                          <Ban className="w-3.5 h-3.5" />
-                          <span>Suspend</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Activate</span>
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleOpenWalletModal(u)}
+                      >
+                        <Wallet className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Adjust Balance</span>
+                      </Button>
+
+                      <Button
+                        variant={u.status === 'ACTIVE' ? 'danger' : 'outline'}
+                        size="sm"
+                        onClick={() => handleOpenStatusModal(u)}
+                      >
+                        {u.status === 'ACTIVE' ? (
+                          <>
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>Suspend</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Activate</span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -353,6 +405,110 @@ export default function UsersPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Manual Wallet Balance Adjustment Modal */}
+      <Modal
+        isOpen={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        title={`Adjust Wallet Balance: ${selectedUserForWallet?.fullName || selectedUserForWallet?.email}`}
+        description="Directly credit or debit customer funds with atomic ledger logging and audit trail"
+      >
+        <form onSubmit={handleConfirmWalletAdjustment} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs space-y-1">
+            <div className="flex justify-between text-slate-400">
+              <span>Customer:</span>
+              <span className="font-semibold text-slate-200">
+                {selectedUserForWallet?.email} ({selectedUserForWallet?.phone})
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Current Available Balance:</span>
+              <span className="font-bold text-emerald-400 tabular-nums">
+                {selectedUserForWallet?.walletBalance?.formatted || '₦0.00'}
+              </span>
+            </div>
+          </div>
+
+          {/* Action Type Toggle */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-300">Adjustment Type</label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setAdjustType('CREDIT')}
+                className={`p-2.5 rounded-xl text-xs font-bold border transition-colors flex items-center justify-center gap-2 ${
+                  adjustType === 'CREDIT'
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-850'
+                }`}
+              >
+                <span>Credit Wallet (+)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAdjustType('DEBIT')}
+                className={`p-2.5 rounded-xl text-xs font-bold border transition-colors flex items-center justify-center gap-2 ${
+                  adjustType === 'DEBIT'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-sm'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-850'
+                }`}
+              >
+                <span>Debit Wallet (-)</span>
+              </button>
+            </div>
+          </div>
+
+          <Input
+            label="Adjustment Amount in Kobo (e.g. 500000 = ₦5,000.00)"
+            type="number"
+            min={100}
+            value={adjustAmountKobo}
+            onChange={(e) => setAdjustAmountKobo(Number(e.target.value))}
+            required
+          />
+
+          <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs flex justify-between items-center">
+            <span className="text-purple-300">Amount in Naira:</span>
+            <span className="font-bold text-purple-400 text-base tabular-nums">
+              {adjustType === 'CREDIT' ? '+' : '-'}₦{(Number(adjustAmountKobo) / 100).toFixed(2)}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-300">
+              Official Reason / Justification (Required for Audit Trail)
+            </label>
+            <textarea
+              rows={2}
+              value={adjustReason}
+              onChange={(e) => setAdjustReason(e.target.value)}
+              placeholder="e.g. Manual reversal for offline payment / Approved customer compensation"
+              className="w-full bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+              required
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => setWalletModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant={adjustType === 'CREDIT' ? 'primary' : 'danger'}
+              size="md"
+              isLoading={isAdjustingWallet}
+            >
+              Process {adjustType === 'CREDIT' ? 'Credit' : 'Debit'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -25,8 +25,16 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Review failed transactions and process manual wallet credits',
   },
   '/pricing': {
-    title: 'Pricing & Commission Margins',
-    subtitle: 'Configure telecom airtime discounts and dynamic data bundle prices',
+    title: 'Pricing, Margins & Exam PIN Catalog',
+    subtitle: 'Manage telecom discounts, data bundles, exam tokens (WAEC/NECO/JAMB), and utility fees',
+  },
+  '/support': {
+    title: 'Customer Support Desk',
+    subtitle: 'Manage and resolve customer tickets, inquiries, and complaints',
+  },
+  '/audit-logs': {
+    title: 'Immutable Audit Trail',
+    subtitle: 'Security log of all administrative actions, logins, and status updates',
   },
   '/settings': {
     title: 'System Settings',

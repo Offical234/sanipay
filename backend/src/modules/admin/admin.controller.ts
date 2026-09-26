@@ -30,6 +30,10 @@ import {
   AdminTransactionQueryDto,
   UpsertSystemSettingDto,
   AuditLogQueryDto,
+  UpdateExamPinDto,
+  CreateExamPinDto,
+  UpdateUtilityFeeDto,
+  AdjustWalletBalanceDto,
 } from './dto/admin.dto';
 
 @ApiTags('Admin Console & Operations')
@@ -79,6 +83,22 @@ export class AdminController {
     @Body() dto: UpdateUserStatusDto,
   ) {
     return this.adminService.updateUserStatus(admin.id, id, dto);
+  }
+
+  @Post('users/:id/adjust-wallet')
+  @HttpCode(HttpStatus.OK)
+  @Roles('SUPER_ADMIN', 'FINANCE_ADMIN')
+  @ApiOperation({ summary: 'Manually credit or debit a user wallet with reason and audit log' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @ApiResponse({ status: 200, description: 'Wallet balance adjusted successfully' })
+  @ApiResponse({ status: 400, description: 'Insufficient balance for debit' })
+  @ApiResponse({ status: 404, description: 'User or wallet not found' })
+  async adjustUserWallet(
+    @CurrentUser() admin: any,
+    @Param('id') id: string,
+    @Body() dto: AdjustWalletBalanceDto,
+  ) {
+    return this.adminService.adjustUserWallet(admin.id, id, dto);
   }
 
   // ──────────────────────────── TRANSACTIONS ────────────────────────────────
@@ -163,6 +183,63 @@ export class AdminController {
     @Body() dto: UpdateDataPlanPriceDto,
   ) {
     return this.adminService.updateDataPlanPrice(admin.id, id, dto);
+  }
+
+  // ──────────────────────────── EXAM PIN PRICING ────────────────────────────
+
+  @Get('pricing/exam-pins')
+  @ApiOperation({ summary: 'List all examination services (WAEC, NECO, NABTEB, JAMB) with pricing & stock' })
+  @ApiResponse({ status: 200, description: 'Exam PIN catalog retrieved successfully' })
+  async listExamPins() {
+    return this.adminService.listExamPins();
+  }
+
+  @Post('pricing/exam-pins')
+  @Roles('SUPER_ADMIN', 'FINANCE_ADMIN')
+  @ApiOperation({ summary: 'Create a new exam pin product package' })
+  @ApiResponse({ status: 201, description: 'Exam PIN created successfully' })
+  async createExamPin(
+    @CurrentUser() admin: any,
+    @Body() dto: CreateExamPinDto,
+  ) {
+    return this.adminService.createExamPin(admin.id, dto);
+  }
+
+  @Patch('pricing/exam-pins/:id')
+  @Roles('SUPER_ADMIN', 'FINANCE_ADMIN')
+  @ApiOperation({ summary: 'Update exam PIN retail price, cost price, stock count, and active status' })
+  @ApiParam({ name: 'id', description: 'Exam PIN ID' })
+  @ApiResponse({ status: 200, description: 'Exam PIN updated successfully' })
+  async updateExamPin(
+    @CurrentUser() admin: any,
+    @Param('id') id: string,
+    @Body() dto: UpdateExamPinDto,
+  ) {
+    return this.adminService.updateExamPin(admin.id, id, dto);
+  }
+
+  // ──────────────────────────── UTILITIES & BILL PRICING ─────────────────────
+
+  @Get('pricing/utilities')
+  @ApiOperation({ summary: 'List electricity DISCOs and cable TV providers with convenience fees' })
+  @ApiResponse({ status: 200, description: 'Utility pricing retrieved successfully' })
+  async listUtilities() {
+    return this.adminService.listUtilities();
+  }
+
+  @Patch('pricing/utilities/:type/:id')
+  @Roles('SUPER_ADMIN', 'FINANCE_ADMIN')
+  @ApiOperation({ summary: 'Update convenience fee (in Kobo) for electricity DISCO or cable TV provider' })
+  @ApiParam({ name: 'type', description: 'Provider type: electricity | cable' })
+  @ApiParam({ name: 'id', description: 'Provider ID' })
+  @ApiResponse({ status: 200, description: 'Utility fee updated successfully' })
+  async updateUtilityFee(
+    @CurrentUser() admin: any,
+    @Param('type') type: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateUtilityFeeDto,
+  ) {
+    return this.adminService.updateUtilityFee(admin.id, type, id, dto);
   }
 
   // ──────────────────────────── SYSTEM SETTINGS ─────────────────────────────

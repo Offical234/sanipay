@@ -86,15 +86,23 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
     }
 
     if (args?.orderBy) {
-      const [field, direction] = Object.entries(args.orderBy)[0] || ['createdAt', 'desc'];
-      const dir = (direction as string).toLowerCase() === 'asc' ? 1 : -1;
-      results.sort((a, b) => {
-        const valA = a[field];
-        const valB = b[field];
-        if (valA < valB) return -1 * dir;
-        if (valA > valB) return 1 * dir;
-        return 0;
-      });
+      try {
+        const orderSpec = Array.isArray(args.orderBy) ? args.orderBy[0] : args.orderBy;
+        if (orderSpec && typeof orderSpec === 'object') {
+          const [field, direction] = Object.entries(orderSpec)[0] || ['createdAt', 'desc'];
+          const dir = typeof direction === 'string' && direction.toLowerCase() === 'asc' ? 1 : -1;
+          results.sort((a, b) => {
+            const valA = a[field];
+            const valB = b[field];
+            if (valA === undefined || valB === undefined) return 0;
+            if (valA < valB) return -1 * dir;
+            if (valA > valB) return 1 * dir;
+            return 0;
+          });
+        }
+      } catch {
+        // Fallback gracefully without throwing
+      }
     }
 
     if (args?.skip) {
@@ -177,37 +185,110 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
     return { count };
   }
 
-  async upsert(args: { where: any; create: any; update: any; include?: any }): Promise<T> {
-    const existing = await this.findUnique({ where: args.where });
-    if (existing) {
-      return this.update({ where: args.where, data: args.update, include: args.include });
+  async aggregate(args?: {
+    where?: any;
+    _sum?: Record<string, boolean>;
+    _count?: boolean | Record<string, boolean>;
+    _avg?: Record<string, boolean>;
+    _min?: Record<string, boolean>;
+    _max?: Record<string, boolean>;
+  }): Promise<any> {
+    let items = Array.from(this.records.values());
+    if (args?.where) {
+      items = items.filter((r) => matchCondition(r, args.where));
     }
-    return this.create({ data: args.create, include: args.include });
-  }
 
-  async delete(args: { where: any }): Promise<T> {
-    const existing = await this.findUnique({ where: args.where });
-    if (existing) {
-      this.records.delete(existing.id);
-      return existing;
-    }
-    throw new Error('Record to delete not found');
-  }
+    const result: any = { _count: items.length };
 
-  async deleteMany(args?: { where?: any }): Promise<{ count: number }> {
-    let count = 0;
-    for (const record of this.records.values()) {
-      if (!args?.where || matchCondition(record, args.where)) {
-        this.records.delete(record.id);
-        count++;
+    if (args?._sum) {
+      result._sum = {};
+      for (const key of Object.keys(args._sum)) {
+        let sum = 0n;
+        for (const item of items) {
+          const val = item[key];
+          if (typeof val === 'bigint') {
+            sum += val;
+          } else if (typeof val === 'number') {
+            sum += BigInt(Math.round(val));
+          }
+        }
+        result._sum[key] = sum;
       }
     }
-    return { count };
+
+    return result;
+  }
+
+  async groupBy(args: {
+    by: string[];
+    where?: any;
+    _sum?: Record<string, boolean>;
+    _count?: boolean;
+  }): Promise<any[]> {
+    let items = Array.from(this.records.values());
+    if (args?.where) {
+      items = items.filter((r) => matchCondition(r, args.where));
+    }
+
+    const groups = new Map<string, any[]>();
+    for (const item of items) {
+      const groupKey = args.by.map((k) => String(item[k] ?? '')).join('::');
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, []);
+      }
+      groups.get(groupKey)!.push(item);
+    }
+
+    const results: any[] = [];
+    for (const [_, groupItems] of groups.entries()) {
+      const first = groupItems[0];
+      const entry: any = {};
+      for (const k of args.by) {
+        entry[k] = first[k];
+      }
+      if (args._count) {
+        entry._count = groupItems.length;
+      }
+      if (args._sum) {
+        entry._sum = {};
+        for (const sumKey of Object.keys(args._sum)) {
+          let sum = 0n;
+          for (const item of groupItems) {
+            const val = item[sumKey];
+            if (typeof val === 'bigint') {
+              sum += val;
+            } else if (typeof val === 'number') {
+              sum += BigInt(Math.round(val));
+            }
+          }
+          entry._sum[sumKey] = sum;
+        }
+      }
+      results.push(entry);
+    }
+
+    return results;
   }
 
   private resolveRelations(item: T, include?: any): T {
-    if (!include || typeof include !== 'object') return { ...item };
     const resolved: any = { ...item };
+
+    // Default _count fallback to avoid undefined errors in admin queries
+    resolved._count = {
+      dataPlans: Array.from(inMemoryDb.dataPlan?.['records']?.values?.() || []).filter(
+        (p: any) => p.networkId === item.id,
+      ).length,
+      airtimeTransactions: 0,
+      dataTransactions: 0,
+      transactions: Array.from(inMemoryDb.transaction?.['records']?.values?.() || []).filter(
+        (t: any) => t.userId === item.id,
+      ).length,
+      supportTickets: Array.from(inMemoryDb.supportTicket?.['records']?.values?.() || []).filter(
+        (s: any) => s.userId === item.id,
+      ).length,
+    };
+
+    if (!include || typeof include !== 'object') return resolved;
 
     if (include.profile) {
       for (const p of inMemoryDb.userProfile['records'].values()) {
@@ -247,6 +328,28 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
       resolved.plan = inMemoryDb.dataPlan['records'].get(item['planId']);
     }
 
+    if (include._count) {
+      if (include._count.select) {
+        for (const key of Object.keys(include._count.select)) {
+          if (key === 'dataPlans') {
+            resolved._count[key] = Array.from(inMemoryDb.dataPlan['records'].values()).filter(
+              (p: any) => p.networkId === item.id,
+            ).length;
+          } else if (key === 'airtimeTransactions' || key === 'dataTransactions') {
+            resolved._count[key] = 0;
+          } else if (key === 'transactions') {
+            resolved._count[key] = Array.from(inMemoryDb.transaction['records'].values()).filter(
+              (t: any) => t.userId === item.id,
+            ).length;
+          } else if (key === 'supportTickets') {
+            resolved._count[key] = Array.from(inMemoryDb.supportTicket['records'].values()).filter(
+              (s: any) => s.userId === item.id,
+            ).length;
+          }
+        }
+      }
+    }
+
     return resolved;
   }
 }
@@ -274,6 +377,69 @@ const SEED_DATA_PLANS = [
   { id: '9mobile-1gb', networkId: '44444444-4444-4444-4444-444444444444', planCode: '9MOBILE_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 25000n, sellingPriceKobo: 27000n, isActive: true },
 ];
 
+const SEED_EXAM_PINS = [
+  {
+    id: 'exam-waec-01',
+    code: 'WAEC',
+    name: 'WAEC Result Checker PIN',
+    description: 'Official West African Examinations Council scratch card / e-PIN',
+    costPriceKobo: 340000n,
+    sellingPriceKobo: 360000n,
+    stockAvailable: 245,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'exam-neco-01',
+    code: 'NECO',
+    name: 'NECO Result Token',
+    description: 'Official National Examinations Council 5-use online token',
+    costPriceKobo: 115000n,
+    sellingPriceKobo: 130000n,
+    stockAvailable: 310,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'exam-nabteb-01',
+    code: 'NABTEB',
+    name: 'NABTEB Scratch Card',
+    description: 'National Business and Technical Examinations Board result checker',
+    costPriceKobo: 95000n,
+    sellingPriceKobo: 110000n,
+    stockAvailable: 118,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'exam-jamb-01',
+    code: 'JAMB',
+    name: 'JAMB UTME / DE Profile PIN',
+    description: 'Joint Admissions and Matriculation Board registration e-PIN',
+    costPriceKobo: 620000n,
+    sellingPriceKobo: 650000n,
+    stockAvailable: 74,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'exam-nbais-01',
+    code: 'NBAIS',
+    name: 'NBAIS Result Checker PIN',
+    description: 'National Board for Arabic and Islamic Studies examination result token',
+    costPriceKobo: 100000n,
+    sellingPriceKobo: 120000n,
+    stockAvailable: 95,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
 const SEED_ELECTRICITY_PROVIDERS = [
   { id: 'elec-ikedc', code: 'IKEDC', name: 'Ikeja Electric (IKEDC)', convenienceFeeKobo: 10000n, isActive: true },
   { id: 'elec-ekedc', code: 'EKEDC', name: 'Eko Electric (EKEDC)', convenienceFeeKobo: 10000n, isActive: true },
@@ -294,12 +460,29 @@ const SEED_HASH =
 
 const SEED_USERS = [
   {
+    id: 'user-admin-001',
+    email: 'admin@sanipay.ng',
+    phone: '08000000001',
+    passwordHash: SEED_HASH,
+    transactionPinHash: SEED_HASH,
+    role: 'SUPER_ADMIN',
+    status: 'ACTIVE',
+    isEmailVerified: true,
+    isPhoneVerified: true,
+    referralCode: 'ADMIN001',
+    failedLoginAttempts: 0,
+    lockoutUntil: null,
+    lastLoginAt: new Date(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
     id: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
     email: 'muhammadsanirabiu41@gmail.com',
     phone: '08123226854',
     passwordHash: SEED_HASH,
     transactionPinHash: SEED_HASH,
-    role: 'CUSTOMER',
+    role: 'SUPER_ADMIN',
     status: 'ACTIVE',
     isEmailVerified: true,
     isPhoneVerified: true,
@@ -331,6 +514,15 @@ const SEED_USERS = [
 
 const SEED_PROFILES = [
   {
+    id: 'profile-admin-001',
+    userId: 'user-admin-001',
+    fullName: 'System Administrator',
+    bvnVerified: true,
+    ninVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
     id: 'profile-001',
     userId: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
     fullName: 'Muhammad Sani Rabiu',
@@ -351,6 +543,16 @@ const SEED_PROFILES = [
 ];
 
 const SEED_WALLETS = [
+  {
+    id: 'wallet-admin-001',
+    userId: 'user-admin-001',
+    balanceKobo: 50000000n, // ₦500,000
+    ledgerBalanceKobo: 50000000n,
+    currency: 'NGN',
+    isLocked: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
   {
     id: 'wallet-001',
     userId: '263c95e9-f60b-4058-9e41-86236b0aaf2a',
@@ -387,6 +589,7 @@ export const inMemoryDb = {
   cableTransaction: new InMemoryTable<any>(),
   network: new InMemoryTable<any>(SEED_NETWORKS),
   dataPlan: new InMemoryTable<any>(SEED_DATA_PLANS),
+  examPin: new InMemoryTable<any>(SEED_EXAM_PINS),
   electricityProvider: new InMemoryTable<any>(SEED_ELECTRICITY_PROVIDERS),
   cableProvider: new InMemoryTable<any>(SEED_CABLE_PROVIDERS),
   referral: new InMemoryTable<any>(),

@@ -201,3 +201,111 @@ export class AuditLogQueryDto extends PaginationQueryDto {
   @IsString()
   endDate?: string;
 }
+
+// ─────────────────────────── EXAM PIN MANAGEMENT ─────────────────────────────
+
+export class UpdateExamPinDto {
+  @ApiPropertyOptional({ example: 360000, description: 'Selling price in Kobo (e.g. 360000 = ₦3,600.00)' })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  sellingPriceKobo?: number;
+
+  @ApiPropertyOptional({ example: 340000, description: 'Cost price in Kobo' })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  costPriceKobo?: number;
+
+  @ApiPropertyOptional({ example: 250, description: 'Available stock quantity' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  stockAvailable?: number;
+
+  @ApiPropertyOptional({ example: true, description: 'Whether the exam token service is active' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ example: 'WAEC direct result checker scratch card' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+export class CreateExamPinDto {
+  @ApiProperty({ example: 'WAEC', description: 'Exam service code (e.g. WAEC, NECO, NABTEB, JAMB)' })
+  @IsNotEmpty()
+  @IsString()
+  code: string;
+
+  @ApiProperty({ example: 'WAEC Result Checker PIN', description: 'Display name' })
+  @IsNotEmpty()
+  @IsString()
+  name: string;
+
+  @ApiPropertyOptional({ example: 'Official WAEC direct result checking scratch card' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ example: 340000, description: 'Wholesale cost in Kobo' })
+  @IsNotEmpty()
+  @IsInt()
+  @IsPositive()
+  costPriceKobo: number;
+
+  @ApiProperty({ example: 360000, description: 'Customer retail price in Kobo' })
+  @IsNotEmpty()
+  @IsInt()
+  @IsPositive()
+  sellingPriceKobo: number;
+
+  @ApiPropertyOptional({ example: 100, default: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  stockAvailable?: number;
+
+  @ApiPropertyOptional({ example: true, default: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+// ─────────────────────────── UTILITY & BILL CONVENIENCE FEES ──────────────────
+
+export class UpdateUtilityFeeDto {
+  @ApiProperty({ example: 10000, description: 'Convenience fee in Kobo (e.g. 10000 = ₦100.00)' })
+  @IsNotEmpty()
+  @IsInt()
+  @Min(0)
+  convenienceFeeKobo: number;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+// ─────────────────────────── MANUAL WALLET ADJUSTMENT ─────────────────────────
+
+export class AdjustWalletBalanceDto {
+  @ApiProperty({ example: 500000, description: 'Amount in Kobo (e.g. 500000 = ₦5,000.00)' })
+  @IsNotEmpty()
+  @IsInt()
+  @IsPositive()
+  amountKobo: number;
+
+  @ApiProperty({ enum: ['CREDIT', 'DEBIT'], example: 'CREDIT' })
+  @IsNotEmpty()
+  @IsEnum(['CREDIT', 'DEBIT'])
+  type: 'CREDIT' | 'DEBIT';
+
+  @ApiProperty({ example: 'Manual refund for failed ATM funding' })
+  @IsNotEmpty()
+  @IsString()
+  reason: string;
+}
+
