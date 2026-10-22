@@ -181,8 +181,8 @@ export default function TransactionsPage() {
 
                   <td className="py-3.5 px-5">
                     <div className="flex flex-col">
-                      <span className="font-semibold text-slate-200">{tx.user.name}</span>
-                      <span className="text-xs text-slate-400 font-mono">{tx.user.email}</span>
+                      <span className="font-semibold text-slate-200">{tx.user?.name || 'Customer'}</span>
+                      <span className="text-xs text-slate-400 font-mono">{tx.user?.email || '—'}</span>
                     </div>
                   </td>
 

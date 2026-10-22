@@ -15,10 +15,18 @@ export function formatNairaFromKobo(kobo: string | number | bigint | null | unde
   })}`;
 }
 
-export function formatDateTime(dateStr: string | null | undefined): string {
+export function formatDateTime(dateStr: any): string {
   if (!dateStr) return '—';
+  if (typeof dateStr === 'object') {
+    if (dateStr instanceof Date) {
+      dateStr = dateStr.toISOString();
+    } else {
+      return '—';
+    }
+  }
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '—';
     return new Intl.DateTimeFormat('en-NG', {
       day: 'numeric',
       month: 'short',
@@ -28,21 +36,29 @@ export function formatDateTime(dateStr: string | null | undefined): string {
       hour12: true,
     }).format(d);
   } catch {
-    return dateStr;
+    return typeof dateStr === 'string' ? dateStr : '—';
   }
 }
 
-export function formatDateShort(dateStr: string | null | undefined): string {
+export function formatDateShort(dateStr: any): string {
   if (!dateStr) return '—';
+  if (typeof dateStr === 'object') {
+    if (dateStr instanceof Date) {
+      dateStr = dateStr.toISOString();
+    } else {
+      return '—';
+    }
+  }
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '—';
     return new Intl.DateTimeFormat('en-NG', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
     }).format(d);
   } catch {
-    return dateStr;
+    return typeof dateStr === 'string' ? dateStr : '—';
   }
 }
 

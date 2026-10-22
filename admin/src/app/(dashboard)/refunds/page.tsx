@@ -156,8 +156,8 @@ export default function RefundsPage() {
 
                   <td className="py-3.5 px-5">
                     <div className="flex flex-col">
-                      <span className="font-semibold text-slate-200">{rf.user.name}</span>
-                      <span className="text-xs text-slate-400 font-mono">{rf.user.email}</span>
+                      <span className="font-semibold text-slate-200">{rf.user?.name || 'Customer'}</span>
+                      <span className="text-xs text-slate-400 font-mono">{rf.user?.email || '—'}</span>
                     </div>
                   </td>
 

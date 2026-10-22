@@ -249,8 +249,12 @@ export default function OverviewPage() {
                   </td>
                   <td className="py-3.5 px-4">
                     <div className="flex flex-col">
-                      <span className="font-medium text-slate-200">{tx.user.name}</span>
-                      <span className="text-xs text-slate-400">{tx.user.phone || '—'}</span>
+                      <span className="font-medium text-slate-200">
+                        {typeof tx.user?.name === 'string' ? tx.user.name : 'Customer'}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        {typeof tx.user?.phone === 'string' ? tx.user.phone : '—'}
+                      </span>
                     </div>
                   </td>
                   <td className="py-3.5 px-4 text-xs font-medium text-slate-300">

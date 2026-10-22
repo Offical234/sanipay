@@ -7,6 +7,7 @@
     "dev:backend": "npm --prefix backend run start:dev",
     "dev:admin": "npm --prefix admin run dev",
     "dev:mobile": "npm --prefix mobile run start",
+    "build": "npm run build:admin",
     "build:backend": "npm --prefix backend run build",
     "build:admin": "npm --prefix admin run build",
     "build:all": "npm run build:backend && npm run build:admin",
