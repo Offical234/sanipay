@@ -16,7 +16,7 @@ interface InputProps extends TextInputProps {
   rightIcon?: React.ReactNode;
 }
 
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(
   ({ label, error, containerStyle, rightIcon, style, ...props }, ref) => {
     return (
       <View style={[styles.container, containerStyle]}>

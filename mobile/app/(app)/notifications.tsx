@@ -76,7 +76,7 @@ export default function NotificationsScreen() {
                 You have no notifications right now. System updates and transaction alerts will show up here.
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <TouchableOpacity

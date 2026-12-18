@@ -45,7 +45,7 @@ export default function SplashScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.darkBackground} />
+      <StatusBar barStyle="light-content" />
       <Animated.View
         style={[
           styles.logoContainer,

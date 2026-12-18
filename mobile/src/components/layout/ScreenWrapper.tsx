@@ -38,7 +38,7 @@ export function ScreenWrapper({
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.darkBackground} />
+      <StatusBar barStyle="light-content" />
       {(title || showBack || rightElement) && (
         <View style={styles.header}>
           {showBack ? (

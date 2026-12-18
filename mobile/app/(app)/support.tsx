@@ -166,7 +166,7 @@ export default function SupportScreen() {
                 Have an inquiry or issue with a transaction? Create a ticket and we will assist you.
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <TouchableOpacity activeOpacity={0.7} onPress={() => handleOpenTicketDetails(item)}>
@@ -286,7 +286,7 @@ export default function SupportScreen() {
                     />
                     <Text style={styles.threadCategory}>{selectedTicket.category}</Text>
                   </View>
-                ) : null
+                ) : undefined
               }
               renderItem={({ item }) => {
                 const isUser = item.senderType === 'USER';

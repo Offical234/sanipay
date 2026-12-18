@@ -67,7 +67,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.darkBackground} />
+      <StatusBar barStyle="light-content" />
 
       {/* Header Skip */}
       <View style={styles.header}>

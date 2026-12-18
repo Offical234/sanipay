@@ -107,7 +107,7 @@ export default function HistoryScreen() {
         ListFooterComponent={
           isLoading && transactions.length > 0 ? (
             <ActivityIndicator style={{ marginVertical: 20 }} color={Colors.primary} />
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           !isLoading ? (
@@ -118,7 +118,7 @@ export default function HistoryScreen() {
                 Your recharge, transfers, and bill payment history will appear here.
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
