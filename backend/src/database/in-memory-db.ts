@@ -31,15 +31,24 @@ function matchCondition(item: any, condition: FilterCondition): boolean {
 
     const itemVal = item[key];
     if (value && typeof value === 'object' && !(value instanceof Date) && typeof value !== 'bigint') {
-      if ('equals' in value && itemVal !== value.equals) return false;
-      if ('in' in value && Array.isArray(value.in) && !value.in.includes(itemVal)) return false;
-      if ('not' in value && itemVal === value.not) return false;
-      if ('notIn' in value && Array.isArray(value.notIn) && value.notIn.includes(itemVal)) return false;
-      if ('contains' in value && (!itemVal || !String(itemVal).toLowerCase().includes(String(value.contains).toLowerCase()))) return false;
-      if ('gt' in value && !(itemVal > value.gt)) return false;
-      if ('gte' in value && !(itemVal >= value.gte)) return false;
-      if ('lt' in value && !(itemVal < value.lt)) return false;
-      if ('lte' in value && !(itemVal <= value.lte)) return false;
+      const scalarOps = ['equals', 'in', 'not', 'notIn', 'contains', 'gt', 'gte', 'lt', 'lte', 'mode'];
+      const hasScalarOp = scalarOps.some((op) => op in value);
+      if (hasScalarOp) {
+        if ('equals' in value && itemVal !== value.equals) return false;
+        if ('in' in value && Array.isArray(value.in) && !value.in.includes(itemVal)) return false;
+        if ('not' in value && itemVal === value.not) return false;
+        if ('notIn' in value && Array.isArray(value.notIn) && value.notIn.includes(itemVal)) return false;
+        if ('contains' in value && (!itemVal || !String(itemVal).toLowerCase().includes(String(value.contains).toLowerCase()))) return false;
+        if ('gt' in value && !(itemVal > value.gt)) return false;
+        if ('gte' in value && !(itemVal >= value.gte)) return false;
+        if ('lt' in value && !(itemVal < value.lt)) return false;
+        if ('lte' in value && !(itemVal <= value.lte)) return false;
+        continue;
+      }
+      if (!itemVal || typeof itemVal !== 'object' || itemVal instanceof Date) {
+        return false;
+      }
+      if (!matchCondition(itemVal, value)) return false;
       continue;
     }
 
@@ -78,9 +87,17 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
   }
 
   async findMany(args?: { where?: any; include?: any; orderBy?: any; take?: number; skip?: number }): Promise<T[]> {
+    const filterInclude = args?.where
+      ? {
+          ...(args.where.network ? { network: true } : {}),
+          ...(args.where.user ? { user: true } : {}),
+          ...(args.where.plan ? { plan: true } : {}),
+        }
+      : undefined;
     let results: T[] = [];
     for (const record of this.records.values()) {
-      if (!args?.where || matchCondition(record, args.where)) {
+      const candidate = filterInclude ? this.resolveRelations(record, filterInclude) : record;
+      if (!args?.where || matchCondition(candidate, args.where)) {
         results.push(this.resolveRelations(record, args?.include));
       }
     }
@@ -116,9 +133,17 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
   }
 
   async count(args?: { where?: any }): Promise<number> {
+    const filterInclude = args?.where
+      ? {
+          ...(args.where.network ? { network: true } : {}),
+          ...(args.where.user ? { user: true } : {}),
+          ...(args.where.plan ? { plan: true } : {}),
+        }
+      : undefined;
     let cnt = 0;
     for (const record of this.records.values()) {
-      if (!args?.where || matchCondition(record, args.where)) {
+      const candidate = filterInclude ? this.resolveRelations(record, filterInclude) : record;
+      if (!args?.where || matchCondition(candidate, args.where)) {
         cnt++;
       }
     }
@@ -164,9 +189,22 @@ class InMemoryTable<T extends { id: string; [key: string]: any }> {
       throw new Error(`Record to update not found`);
     }
 
+    const nextData: Record<string, any> = { ...args.data };
+    for (const [k, v] of Object.entries(nextData)) {
+      if (v && typeof v === 'object' && !(v instanceof Date) && typeof v !== 'bigint') {
+        if ('increment' in v) {
+          const current = existing[k] ?? (typeof v.increment === 'bigint' ? 0n : 0);
+          nextData[k] = current + v.increment;
+        } else if ('decrement' in v) {
+          const current = existing[k] ?? (typeof v.decrement === 'bigint' ? 0n : 0);
+          nextData[k] = current - v.decrement;
+        }
+      }
+    }
+
     const updated = {
       ...existing,
-      ...args.data,
+      ...nextData,
       updatedAt: new Date(),
     };
     this.records.set(existing.id, updated);
@@ -364,17 +402,17 @@ const SEED_NETWORKS = [
 
 const SEED_DATA_PLANS = [
   // MTN
-  { id: 'mtn-1gb', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_1GB', name: '1GB SME', type: 'SME', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 27000n, sellingPriceKobo: 29000n, isActive: true },
-  { id: 'mtn-2gb', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_2GB', name: '2GB SME', type: 'SME', validity: '30 Days', dataVolume: '2GB', costPriceKobo: 54000n, sellingPriceKobo: 58000n, isActive: true },
-  { id: 'mtn-5gb', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_5GB', name: '5GB SME', type: 'SME', validity: '30 Days', dataVolume: '5GB', costPriceKobo: 135000n, sellingPriceKobo: 145000n, isActive: true },
-  { id: 'mtn-10gb', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_10GB', name: '10GB SME', type: 'SME', validity: '30 Days', dataVolume: '10GB', costPriceKobo: 270000n, sellingPriceKobo: 290000n, isActive: true },
+  { id: '11111111-1111-4111-8111-111111111101', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_1GB', name: '1GB SME', type: 'SME', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 27000n, sellingPriceKobo: 29000n, isActive: true },
+  { id: '11111111-1111-4111-8111-111111111102', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_2GB', name: '2GB SME', type: 'SME', validity: '30 Days', dataVolume: '2GB', costPriceKobo: 54000n, sellingPriceKobo: 58000n, isActive: true },
+  { id: '11111111-1111-4111-8111-111111111103', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_5GB', name: '5GB SME', type: 'SME', validity: '30 Days', dataVolume: '5GB', costPriceKobo: 135000n, sellingPriceKobo: 145000n, isActive: true },
+  { id: '11111111-1111-4111-8111-111111111104', networkId: '11111111-1111-1111-1111-111111111111', planCode: 'MTN_SME_10GB', name: '10GB SME', type: 'SME', validity: '30 Days', dataVolume: '10GB', costPriceKobo: 270000n, sellingPriceKobo: 290000n, isActive: true },
   // Airtel
-  { id: 'airtel-1gb', networkId: '22222222-2222-2222-2222-222222222222', planCode: 'AIRTEL_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 28000n, sellingPriceKobo: 30000n, isActive: true },
-  { id: 'airtel-2gb', networkId: '22222222-2222-2222-2222-222222222222', planCode: 'AIRTEL_2GB', name: '2GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '2GB', costPriceKobo: 56000n, sellingPriceKobo: 60000n, isActive: true },
+  { id: '22222222-2222-4222-8222-222222222201', networkId: '22222222-2222-2222-2222-222222222222', planCode: 'AIRTEL_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 28000n, sellingPriceKobo: 30000n, isActive: true },
+  { id: '22222222-2222-4222-8222-222222222202', networkId: '22222222-2222-2222-2222-222222222222', planCode: 'AIRTEL_2GB', name: '2GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '2GB', costPriceKobo: 56000n, sellingPriceKobo: 60000n, isActive: true },
   // Glo
-  { id: 'glo-1gb', networkId: '33333333-3333-3333-3333-333333333333', planCode: 'GLO_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 26000n, sellingPriceKobo: 28000n, isActive: true },
+  { id: '33333333-3333-4333-8333-333333333301', networkId: '33333333-3333-3333-3333-333333333333', planCode: 'GLO_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 26000n, sellingPriceKobo: 28000n, isActive: true },
   // 9Mobile
-  { id: '9mobile-1gb', networkId: '44444444-4444-4444-4444-444444444444', planCode: '9MOBILE_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 25000n, sellingPriceKobo: 27000n, isActive: true },
+  { id: '44444444-4444-4444-8444-444444444401', networkId: '44444444-4444-4444-4444-444444444444', planCode: '9MOBILE_1GB', name: '1GB Corporate', type: 'CORPORATE_GIFTING', validity: '30 Days', dataVolume: '1GB', costPriceKobo: 25000n, sellingPriceKobo: 27000n, isActive: true },
 ];
 
 const SEED_EXAM_PINS = [

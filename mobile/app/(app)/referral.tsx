@@ -22,18 +22,28 @@ import { useWalletStore } from '../../src/stores/walletStore';
 
 interface ReferralSummary {
   referralCode: string;
-  totalReferrals: number;
-  activeReferrals: number;
-  unclaimedEarningsKobo: number;
-  totalEarnedKobo: number;
+  referralLink?: string;
+  totalReferred: number;
+  counts?: {
+    pendingQualification: number;
+    qualified: number;
+    rewarded: number;
+  };
+  unclaimedRewardsKobo: string;
+  unclaimedRewardsFormatted?: string;
+  totalEarnedKobo: string;
+  totalEarnedFormatted?: string;
 }
 
 interface ReferralRecord {
   id: string;
-  referredUserName: string;
-  bonusKobo: number;
+  refereeName: string;
+  refereePhone?: string;
+  rewardAmountKobo: string;
+  rewardAmountFormatted?: string;
   status: string;
-  createdAt: string;
+  isPaid?: boolean;
+  joinedAt: string;
 }
 
 export default function ReferralScreen() {
@@ -54,14 +64,14 @@ export default function ReferralScreen() {
     try {
       const [sumRes, histRes] = await Promise.allSettled([
         api.get<ReferralSummary>(Endpoints.referralSummary),
-        api.get<{ items: ReferralRecord[] }>(Endpoints.referralHistory),
+        api.get<ReferralRecord[]>(Endpoints.referralHistory),
       ]);
 
       if (sumRes.status === 'fulfilled') {
         setSummary(sumRes.value);
       }
       if (histRes.status === 'fulfilled') {
-        setHistory(histRes.value.items || []);
+        setHistory(Array.isArray(histRes.value) ? histRes.value : []);
       }
     } catch {
       // Handled
@@ -82,8 +92,13 @@ export default function ReferralScreen() {
     }
   };
 
+  const unclaimedKobo = Number(summary?.unclaimedRewardsKobo ?? 0);
+  const totalEarnedKobo = Number(summary?.totalEarnedKobo ?? 0);
+  const activeCount =
+    (summary?.counts?.qualified ?? 0) + (summary?.counts?.rewarded ?? 0);
+
   const handleClaim = async () => {
-    if (!summary || summary.unclaimedEarningsKobo <= 0) {
+    if (!summary || unclaimedKobo <= 0) {
       Alert.alert('No Bonus', 'You have no unclaimed referral earnings currently.');
       return;
     }
@@ -140,18 +155,18 @@ export default function ReferralScreen() {
         <View style={styles.statsGrid}>
           <Card style={styles.statCard}>
             <Text style={styles.statLabel}>Total Referrals</Text>
-            <Text style={styles.statValue}>{summary?.totalReferrals ?? 0}</Text>
+            <Text style={styles.statValue}>{summary?.totalReferred ?? 0}</Text>
           </Card>
 
           <Card style={styles.statCard}>
             <Text style={styles.statLabel}>Active</Text>
-            <Text style={styles.statValue}>{summary?.activeReferrals ?? 0}</Text>
+            <Text style={styles.statValue}>{activeCount}</Text>
           </Card>
 
           <Card style={styles.statCard}>
             <Text style={styles.statLabel}>Total Earned</Text>
             <Text style={styles.statValue}>
-              ₦{((summary?.totalEarnedKobo ?? 0) / 100).toLocaleString()}
+              {summary?.totalEarnedFormatted || `₦${(totalEarnedKobo / 100).toLocaleString()}`}
             </Text>
           </Card>
         </View>
@@ -161,14 +176,15 @@ export default function ReferralScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.claimLabel}>Unclaimed Bonus</Text>
             <Text style={styles.claimValue}>
-              ₦{((summary?.unclaimedEarningsKobo ?? 0) / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+              {summary?.unclaimedRewardsFormatted ||
+                `₦${(unclaimedKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`}
             </Text>
           </View>
           <Button
             title={claiming ? 'Claiming...' : 'Claim to Wallet'}
             onPress={handleClaim}
             loading={claiming}
-            disabled={claiming || !summary || summary.unclaimedEarningsKobo <= 0}
+            disabled={claiming || !summary || unclaimedKobo <= 0}
             style={styles.claimBtn}
           />
         </Card>
@@ -186,13 +202,13 @@ export default function ReferralScreen() {
                 <Ionicons name="person" size={16} color={Colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.userName}>{item.referredUserName || 'Referred Friend'}</Text>
+                <Text style={styles.userName}>{item.refereeName || 'Referred Friend'}</Text>
                 <Text style={styles.userDate}>
-                  {new Date(item.createdAt).toLocaleDateString()}
+                  {new Date(item.joinedAt).toLocaleDateString()}
                 </Text>
               </View>
               <Text style={styles.userReward}>
-                +₦{(item.bonusKobo / 100).toLocaleString()}
+                +{item.rewardAmountFormatted || `₦${(Number(item.rewardAmountKobo) / 100).toLocaleString()}`}
               </Text>
             </Card>
           ))

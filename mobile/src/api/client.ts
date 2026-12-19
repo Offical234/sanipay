@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import * as SecureStore from 'expo-secure-store';
-import { API_BASE_URL } from './endpoints';
+import { API_BASE_URL, Endpoints } from './endpoints';
 
 const STORAGE_KEYS = {
   accessToken: 'sanipay_access_token',
@@ -99,7 +99,7 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       try {
         const refreshToken = await storage.getRefreshToken();
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+        const res = await axios.post(`${API_BASE_URL}${Endpoints.refreshToken}`, {
           refreshToken,
         });
         const newToken = res.data?.data?.accessToken as string;
@@ -129,6 +129,16 @@ export const api = {
   get: async <T>(url: string, params?: object): Promise<T> => {
     const res = await apiClient.get<{ data: T }>(url, { params });
     return res.data.data;
+  },
+  getEnvelope: async <T, M = Record<string, unknown>>(
+    url: string,
+    params?: object,
+  ): Promise<{ data: T; meta?: M; message?: string }> => {
+    const res = await apiClient.get<{ data: T; meta?: M; message?: string }>(
+      url,
+      { params },
+    );
+    return res.data;
   },
   post: async <T>(url: string, data?: object): Promise<T> => {
     const res = await apiClient.post<{ data: T }>(url, data);

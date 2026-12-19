@@ -18,6 +18,7 @@ import { Colors } from '../../src/theme/colors';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 
 interface PackageItem {
   code: string;
@@ -59,11 +60,11 @@ const DEFAULT_PROVIDERS: CableProvider[] = [
     code: 'STARTIMES',
     name: 'StarTimes',
     packages: [
-      { code: 'ST_NOVA', name: 'StarTimes Nova', priceKobo: 150000 },
-      { code: 'ST_BASIC', name: 'StarTimes Basic', priceKobo: 260000 },
-      { code: 'ST_SMART', name: 'StarTimes Smart', priceKobo: 350000 },
-      { code: 'ST_CLASSIC', name: 'StarTimes Classic', priceKobo: 380000 },
-      { code: 'ST_SUPER', name: 'StarTimes Super', priceKobo: 650000 },
+      { code: 'STARTIMES_NOVA', name: 'StarTimes Nova', priceKobo: 140000 },
+      { code: 'STARTIMES_BASIC', name: 'StarTimes Basic', priceKobo: 260000 },
+      { code: 'STARTIMES_SMART', name: 'StarTimes Smart', priceKobo: 350000 },
+      { code: 'STARTIMES_CLASSIC', name: 'StarTimes Classic', priceKobo: 380000 },
+      { code: 'STARTIMES_SUPER', name: 'StarTimes Super', priceKobo: 650000 },
     ],
   },
 ];
@@ -71,6 +72,7 @@ const DEFAULT_PROVIDERS: CableProvider[] = [
 export default function CableScreen() {
   const router = useRouter();
   const { wallet, fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
 
   const [providers, setProviders] = useState<CableProvider[]>(DEFAULT_PROVIDERS);
   const [selectedProvider, setSelectedProvider] = useState<CableProvider>(DEFAULT_PROVIDERS[0]);
@@ -90,12 +92,19 @@ export default function CableScreen() {
 
   const fetchProviders = async () => {
     try {
-      const res = await api.get<any>(Endpoints.cableProviders);
+      const res = await api.get<CableProvider[]>(Endpoints.cableProviders);
       if (Array.isArray(res) && res.length > 0) {
-        setProviders(res);
-        setSelectedProvider(res[0]);
-        if (res[0].packages?.length > 0) {
-          setSelectedPackage(res[0].packages[0]);
+        const normalized = res.map((p) => ({
+          ...p,
+          packages: (p.packages ?? []).map((pkg) => ({
+            ...pkg,
+            priceKobo: Number(pkg.priceKobo) || 0,
+          })),
+        }));
+        setProviders(normalized);
+        setSelectedProvider(normalized[0]);
+        if (normalized[0].packages.length > 0) {
+          setSelectedPackage(normalized[0].packages[0]);
         }
       }
     } catch {
@@ -140,12 +149,16 @@ export default function CableScreen() {
   const totalNaira = totalKobo / 100;
 
   const handlePay = async () => {
-    if (!smartcardNumber.trim()) {
-      Alert.alert('Smartcard Required', 'Please enter and verify your smartcard number.');
+    if (!smartcardNumber.trim() || smartcardNumber.trim().length < 8) {
+      Alert.alert('Smartcard Required', 'Please enter and verify a valid smartcard number (min 8 digits).');
       return;
     }
     if (!selectedPackage) {
       Alert.alert('Package Required', 'Please select a subscription package.');
+      return;
+    }
+    if (totalKobo < 100000) {
+      Alert.alert('Invalid Amount', 'Minimum cable subscription is ₦1,000.00.');
       return;
     }
     if (wallet && wallet.balanceKobo < totalKobo) {
@@ -172,7 +185,7 @@ export default function CableScreen() {
         idempotencyKey,
       });
 
-      await fetchWallet();
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
 
       Alert.alert(
         'Subscription Activated',

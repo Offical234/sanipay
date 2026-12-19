@@ -18,6 +18,7 @@ import { Colors } from '../../src/theme/colors';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 
 interface Provider {
   id?: string;
@@ -37,6 +38,7 @@ const DEFAULT_DISCOS: Provider[] = [
 export default function ElectricityScreen() {
   const router = useRouter();
   const { wallet, fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
 
   const [providers, setProviders] = useState<Provider[]>(DEFAULT_DISCOS);
   const [selectedProvider, setSelectedProvider] = useState<Provider>(DEFAULT_DISCOS[0]);
@@ -57,13 +59,10 @@ export default function ElectricityScreen() {
 
   const fetchProviders = async () => {
     try {
-      const res = await api.get<any>(Endpoints.electricityProviders);
+      const res = await api.get<Provider[]>(Endpoints.electricityProviders);
       if (Array.isArray(res) && res.length > 0) {
         setProviders(res);
         setSelectedProvider(res[0]);
-      } else if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-        setProviders(res.data);
-        setSelectedProvider(res.data[0]);
       }
     } catch {
       // Fallback to default DisCos
@@ -97,6 +96,10 @@ export default function ElectricityScreen() {
   };
 
   const handlePay = async () => {
+    if (!meterNumber.trim() || meterNumber.trim().length < 6 || meterNumber.trim().length > 20) {
+      Alert.alert('Invalid Meter', 'Please enter a valid meter number (6 to 20 characters).');
+      return;
+    }
     const numAmount = parseInt(amount, 10);
     if (!numAmount || numAmount < 500) {
       Alert.alert('Invalid Amount', 'Minimum electricity payment is ₦500.');
@@ -106,8 +109,9 @@ export default function ElectricityScreen() {
       Alert.alert('Insufficient Balance', 'Please fund your wallet to complete this payment.');
       return;
     }
-    if (!phone.trim()) {
-      Alert.alert('Phone Required', 'Phone number is required for SMS receipt / token delivery.');
+    const cleanPhone = phone.trim();
+    if (!/^(0)(7|8|9)(0|1)\d{8}$/.test(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 11-digit Nigerian mobile number (e.g. 08012345678).');
       return;
     }
     if (pin.length !== 4) {
@@ -129,12 +133,12 @@ export default function ElectricityScreen() {
         meterNumber: meterNumber.trim(),
         meterType,
         amountKobo: numAmount * 100,
-        customerPhone: phone.trim(),
+        customerPhone: cleanPhone,
         pin,
         idempotencyKey,
       });
 
-      await fetchWallet();
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
 
       const tokenMessage = res.token ? `\n\nToken: ${res.token}` : '';
       Alert.alert(

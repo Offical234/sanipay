@@ -29,13 +29,18 @@ export const useWalletStore = create<WalletState>((set) => ({
     set({ isLoading: true, error: null });
     try {
       const raw = await api.get<{
-        id: string;
-        balanceKobo: number;
+        id?: string;
+        walletId?: string;
+        balanceKobo: string | number;
+        balanceFormatted?: string;
         currency: string;
       }>(Endpoints.wallet);
+      const balanceKobo = Number(raw.balanceKobo) || 0;
       const wallet: Wallet = {
-        ...raw,
-        balanceFormatted: formatNaira(raw.balanceKobo),
+        id: raw.walletId ?? raw.id ?? '',
+        balanceKobo,
+        currency: raw.currency,
+        balanceFormatted: raw.balanceFormatted ?? formatNaira(balanceKobo),
       };
       set({ wallet, isLoading: false });
     } catch (e: unknown) {

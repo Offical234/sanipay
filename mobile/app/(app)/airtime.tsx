@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
@@ -16,7 +17,7 @@ const NETWORKS = [
   { id: 'MTN', label: 'MTN', color: Colors.mtnYellow },
   { id: 'AIRTEL', label: 'Airtel', color: Colors.airtelRed },
   { id: 'GLO', label: 'Glo', color: Colors.gloGreen },
-  { id: '9MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
+  { id: 'NINE_MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
 ];
 
 const AMOUNTS = ['100', '200', '500', '1000', '2000', '5000'];
@@ -24,30 +25,40 @@ const AMOUNTS = ['100', '200', '500', '1000', '2000', '5000'];
 export default function AirtimeScreen() {
   const router = useRouter();
   const { fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
   const [network, setNetwork] = useState('MTN');
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
+  const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handlePurchase = async () => {
-    if (!phone.trim() || !amount.trim()) {
-      Alert.alert('Validation', 'Please enter phone number and amount.');
+    const cleanPhone = phone.trim();
+    if (!/^(0)(7|8|9)(0|1)\d{8}$/.test(cleanPhone)) {
+      Alert.alert('Validation', 'Please enter a valid 11-digit Nigerian mobile number (e.g. 08012345678).');
       return;
     }
     const amtNum = parseFloat(amount);
-    if (isNaN(amtNum) || amtNum < 50) {
-      Alert.alert('Validation', 'Minimum airtime amount is ₦50.');
+    if (isNaN(amtNum) || amtNum < 50 || amtNum > 50000) {
+      Alert.alert('Validation', 'Airtime amount must be between ₦50 and ₦50,000.');
+      return;
+    }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      Alert.alert('Validation', 'Please enter your 4-digit transaction PIN.');
       return;
     }
     setLoading(true);
     try {
+      const idempotencyKey = `idem_air_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
       await api.post(Endpoints.purchaseAirtime, {
-        network,
-        phone: phone.trim(),
-        amount: amtNum,
+        networkCode: network,
+        recipientPhone: cleanPhone,
+        amountKobo: Math.round(amtNum * 100),
+        pin: pin.trim(),
+        idempotencyKey,
       });
-      await fetchWallet();
-      Alert.alert('Success! 🎉', `₦${amtNum} airtime sent to ${phone}`, [
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
+      Alert.alert('Success! 🎉', `₦${amtNum.toLocaleString()} airtime sent to ${cleanPhone}`, [
         { text: 'Done', onPress: () => router.back() },
       ]);
     } catch (e: unknown) {
@@ -125,6 +136,16 @@ export default function AirtimeScreen() {
           onChangeText={setAmount}
           placeholder="Enter amount"
           keyboardType="numeric"
+        />
+
+        <Input
+          label="Transaction PIN"
+          value={pin}
+          onChangeText={setPin}
+          placeholder="Enter 4-digit PIN"
+          keyboardType="number-pad"
+          secureTextEntry
+          maxLength={4}
         />
 
         <Button

@@ -31,11 +31,19 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   fetchNotifications: async () => {
     set({ isLoading: true, error: null });
     try {
-      const res = await api.get<{ items: Notification[] }>(
-        Endpoints.notifications,
-        { page: 1, limit: 50 },
-      );
-      set({ notifications: res.items, isLoading: false });
+      const res = await api.getEnvelope<
+        Notification[],
+        { unreadCount?: number }
+      >(Endpoints.notifications, { page: 1, limit: 50 });
+      const items = Array.isArray(res.data) ? res.data : [];
+      set({
+        notifications: items,
+        unreadCount:
+          typeof res.meta?.unreadCount === 'number'
+            ? res.meta.unreadCount
+            : items.filter((n) => !n.isRead).length,
+        isLoading: false,
+      });
     } catch (e: unknown) {
       set({ error: (e as Error).message, isLoading: false });
     }
@@ -43,10 +51,10 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 
   fetchUnreadCount: async () => {
     try {
-      const res = await api.get<{ count: number }>(
+      const res = await api.get<{ unreadCount?: number; count?: number }>(
         Endpoints.notificationsUnreadCount,
       );
-      set({ unreadCount: res.count });
+      set({ unreadCount: res.unreadCount ?? res.count ?? 0 });
     } catch {
       // silent
     }

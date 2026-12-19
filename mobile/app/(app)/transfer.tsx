@@ -18,10 +18,12 @@ import { Colors } from '../../src/theme/colors';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 
 export default function TransferScreen() {
   const router = useRouter();
   const { wallet, fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
 
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('');
@@ -60,7 +62,7 @@ export default function TransferScreen() {
         idempotencyKey,
       });
 
-      await fetchWallet();
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
 
       Alert.alert(
         'Transfer Successful',

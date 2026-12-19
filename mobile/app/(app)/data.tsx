@@ -6,6 +6,7 @@ import {
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
@@ -16,22 +17,31 @@ const NETWORKS = [
   { id: 'MTN', label: 'MTN', color: Colors.mtnYellow },
   { id: 'AIRTEL', label: 'Airtel', color: Colors.airtelRed },
   { id: 'GLO', label: 'Glo', color: Colors.gloGreen },
-  { id: '9MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
+  { id: 'NINE_MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
 ];
 
 interface DataPlan {
   id: string;
+  planCode: string;
   name: string;
-  price: number;
+  type: string;
   validity: string;
-  description: string;
+  sellingPriceKobo: string;
+  sellingPriceFormatted?: string;
 }
+
+const getPlanPriceNaira = (plan: DataPlan): number => {
+  const kobo = Number(plan.sellingPriceKobo);
+  return Number.isFinite(kobo) ? kobo / 100 : 0;
+};
 
 export default function DataScreen() {
   const router = useRouter();
   const { fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
   const [network, setNetwork] = useState('MTN');
   const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
   const [plans, setPlans] = useState<DataPlan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<DataPlan | null>(null);
   const [loadingPlans, setLoadingPlans] = useState(false);
@@ -46,7 +56,7 @@ export default function DataScreen() {
     setSelectedPlan(null);
     try {
       const data = await api.get<DataPlan[]>(Endpoints.dataPlans, { network: net });
-      setPlans(data);
+      setPlans(Array.isArray(data) ? data : []);
     } catch {
       setPlans([]);
     } finally {
@@ -55,19 +65,30 @@ export default function DataScreen() {
   };
 
   const handlePurchase = async () => {
-    if (!phone.trim() || !selectedPlan) {
-      Alert.alert('Validation', 'Please enter phone number and select a plan.');
+    const cleanPhone = phone.trim();
+    if (!/^(0)(7|8|9)(0|1)\d{8}$/.test(cleanPhone)) {
+      Alert.alert('Validation', 'Please enter a valid 11-digit Nigerian mobile number (e.g. 08012345678).');
+      return;
+    }
+    if (!selectedPlan) {
+      Alert.alert('Validation', 'Please select a data plan.');
+      return;
+    }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      Alert.alert('Validation', 'Please enter your 4-digit transaction PIN.');
       return;
     }
     setLoading(true);
     try {
+      const idempotencyKey = `idem_dat_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
       await api.post(Endpoints.purchaseData, {
-        network,
-        phone: phone.trim(),
         planId: selectedPlan.id,
+        recipientPhone: cleanPhone,
+        pin: pin.trim(),
+        idempotencyKey,
       });
-      await fetchWallet();
-      Alert.alert('Success! 🎉', `${selectedPlan.name} data sent to ${phone}`, [
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
+      Alert.alert('Success! 🎉', `${selectedPlan.name} data sent to ${cleanPhone}`, [
         { text: 'Done', onPress: () => router.back() },
       ]);
     } catch (e: unknown) {
@@ -129,19 +150,30 @@ export default function DataScreen() {
                 <Text style={[styles.planName, selectedPlan?.id === p.id && { color: Colors.primary }]}>
                   {p.name}
                 </Text>
-                <Text style={styles.planValidity}>{p.validity} · {p.description}</Text>
+                <Text style={styles.planValidity}>{p.validity} · {p.type.replace(/_/g, ' ')}</Text>
               </View>
               <Text style={[styles.planPrice, selectedPlan?.id === p.id && { color: Colors.primary }]}>
-                ₦{p.price.toLocaleString()}
+                {p.sellingPriceFormatted || `₦${getPlanPriceNaira(p).toLocaleString()}`}
               </Text>
             </TouchableOpacity>
           ))
         )}
 
+        <Input
+          label="Transaction PIN"
+          value={pin}
+          onChangeText={setPin}
+          placeholder="Enter 4-digit PIN"
+          keyboardType="number-pad"
+          secureTextEntry
+          maxLength={4}
+          containerStyle={{ marginTop: 12 }}
+        />
+
         <Button
           title={
             selectedPlan
-              ? `Pay ₦${selectedPlan.price.toLocaleString()} — ${selectedPlan.name}`
+              ? `Pay ${selectedPlan.sellingPriceFormatted || `₦${getPlanPriceNaira(selectedPlan).toLocaleString()}`} — ${selectedPlan.name}`
               : 'Select a Plan'
           }
           onPress={handlePurchase}
