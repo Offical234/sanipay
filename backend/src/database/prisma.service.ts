@@ -15,6 +15,13 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
   public isConnected = false;
 
+  private isInMemoryFallbackAllowed(): boolean {
+    if (process.env.NODE_ENV === 'production') {
+      return false;
+    }
+    return process.env.ALLOW_IN_MEMORY_DB !== 'false';
+  }
+
   constructor() {
     super({
       log:
@@ -26,7 +33,7 @@ export class PrismaService
     return new Proxy(this, {
       get(target: any, prop: string | symbol, receiver: any) {
         if (typeof prop === 'string') {
-          if (!target.isConnected) {
+          if (!target.isConnected && target.isInMemoryFallbackAllowed()) {
             if (prop === '$transaction') {
               return async (arg: any) => {
                 if (typeof arg === 'function') {
@@ -58,6 +65,12 @@ export class PrismaService
       this.logger.log('Database connected successfully (Prisma PostgreSQL)');
     } catch (err) {
       this.isConnected = false;
+      if (!this.isInMemoryFallbackAllowed()) {
+        this.logger.error(
+          'Database connection failed and in-memory fallback is disabled. Refusing to start.',
+        );
+        throw err;
+      }
       this.logger.warn(
         'Database connection deferred: server is operating with offline/mock mode until PostgreSQL service is started.',
       );
@@ -76,7 +89,7 @@ export class PrismaService
    * Example: Lock a wallet for atomic updates
    */
   async lockWallet(tx: any, userId: string) {
-    if (!this.isConnected) {
+    if (!this.isConnected && this.isInMemoryFallbackAllowed()) {
       const w = await (tx || this).wallet.findUnique({ where: { userId } });
       return w
         ? {

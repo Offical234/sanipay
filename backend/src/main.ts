@@ -20,8 +20,23 @@ async function bootstrap() {
   );
 
   // 2. CORS Configuration
+  const isProduction = process.env.NODE_ENV === 'production';
+  const configuredOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: true,
+    origin: isProduction
+      ? (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+          // Allow non-browser clients (mobile apps, curl, webhooks) without Origin header
+          if (!origin || configuredOrigins.includes(origin)) {
+            callback(null, true);
+            return;
+          }
+          callback(new Error(`Origin ${origin} is not allowed by CORS`));
+        }
+      : true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
