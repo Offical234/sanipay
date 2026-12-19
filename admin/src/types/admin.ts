@@ -156,7 +156,7 @@ export interface SupportMessage {
   senderId: string;
   senderType: 'USER' | 'ADMIN';
   message: string;
-  attachments?: Record<string, any> | null;
+  attachments?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -187,8 +187,8 @@ export interface AuditLogEntry {
   action: string;
   targetEntity: string;
   targetId: string | null;
-  oldValues: Record<string, any> | null;
-  newValues: Record<string, any> | null;
+  oldValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown> | null;
   ipAddress: string | null;
   userAgent: string | null;
   createdAt: string;

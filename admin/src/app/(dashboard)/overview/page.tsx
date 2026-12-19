@@ -19,8 +19,9 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { DashboardOverview } from '@/types/admin';
+import { ApiResponse } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -32,17 +33,20 @@ export default function OverviewPage() {
   const fetchOverview = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res: any = await api.get('/admin/dashboard/overview');
+      const res = await api.get<ApiResponse<DashboardOverview>>('/admin/dashboard/overview');
       setData(res.data);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to load dashboard metrics');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to load dashboard metrics'));
     } finally {
       setIsLoading(false);
     }
   }, [toastError]);
 
   useEffect(() => {
-    fetchOverview();
+    const timer = setTimeout(() => {
+      void fetchOverview();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchOverview]);
 
   return (

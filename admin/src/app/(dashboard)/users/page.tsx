@@ -2,27 +2,23 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  Users as UsersIcon,
   Search,
-  Filter,
-  ShieldCheck,
   Ban,
   CheckCircle2,
   Wallet,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { AdminUser } from '@/types/admin';
-import { PaginationMeta } from '@/types/api';
+import { ApiResponse, PaginationMeta } from '@/types/api';
 import { formatDateShort } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -57,7 +53,7 @@ export default function UsersPage() {
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res: any = await api.get('/admin/users', {
+      const res = await api.get<ApiResponse<AdminUser[]>>('/admin/users', {
         page,
         limit: 15,
         search: search.trim() || undefined,
@@ -66,15 +62,18 @@ export default function UsersPage() {
       });
       setUsers(res.data || []);
       setMeta(res.meta || null);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to fetch users');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to fetch users'));
     } finally {
       setIsLoading(false);
     }
   }, [page, search, statusFilter, roleFilter, toastError]);
 
   useEffect(() => {
-    fetchUsers();
+    const timer = setTimeout(() => {
+      void fetchUsers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchUsers]);
 
   const handleOpenStatusModal = (user: AdminUser) => {
@@ -99,8 +98,8 @@ export default function UsersPage() {
       );
       setStatusModalOpen(false);
       fetchUsers();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update user status');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update user status'));
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -124,16 +123,19 @@ export default function UsersPage() {
 
     setIsAdjustingWallet(true);
     try {
-      const res: any = await api.post(`/admin/users/${selectedUserForWallet.id}/adjust-wallet`, {
-        amountKobo: Number(adjustAmountKobo),
-        type: adjustType,
-        reason: adjustReason.trim(),
-      });
+      const res = await api.post<ApiResponse<unknown>>(
+        `/admin/users/${selectedUserForWallet.id}/adjust-wallet`,
+        {
+          amountKobo: Number(adjustAmountKobo),
+          type: adjustType,
+          reason: adjustReason.trim(),
+        },
+      );
       toastSuccess(res.message || 'User wallet adjusted successfully');
       setWalletModalOpen(false);
       fetchUsers();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to adjust user wallet');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to adjust user wallet'));
     } finally {
       setIsAdjustingWallet(false);
     }

@@ -64,7 +64,8 @@ export default function DashboardLayout({
       return;
     }
 
-    setIsAuthorized(true);
+    const timer = setTimeout(() => setIsAuthorized(true), 0);
+    return () => clearTimeout(timer);
   }, [router]);
 
   if (isAuthorized === null) {

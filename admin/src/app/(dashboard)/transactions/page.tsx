@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  ReceiptText,
   Search,
   RefreshCw,
   ChevronLeft,
@@ -14,9 +13,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { AdminTransaction } from '@/types/admin';
-import { PaginationMeta } from '@/types/api';
+import { ApiResponse, PaginationMeta } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -36,7 +35,7 @@ export default function TransactionsPage() {
   const fetchTransactions = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res: any = await api.get('/admin/transactions', {
+      const res = await api.get<ApiResponse<AdminTransaction[]>>('/admin/transactions', {
         page,
         limit: 15,
         search: search.trim() || undefined,
@@ -45,15 +44,18 @@ export default function TransactionsPage() {
       });
       setTransactions(res.data || []);
       setMeta(res.meta || null);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to fetch transactions');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to fetch transactions'));
     } finally {
       setIsLoading(false);
     }
   }, [page, search, typeFilter, statusFilter, toastError]);
 
   useEffect(() => {
-    fetchTransactions();
+    const timer = setTimeout(() => {
+      void fetchTransactions();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchTransactions]);
 
   return (

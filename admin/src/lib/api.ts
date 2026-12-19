@@ -7,11 +7,18 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public message: string,
-    public data?: any,
+    public data?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError || err instanceof Error) {
+    return err.message || fallback;
+  }
+  return fallback;
 }
 
 async function request<T>(
@@ -41,11 +48,13 @@ async function request<T>(
     // If not already on login page, redirect to login
     if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
       clearAuthSession();
+      // Hard redirect resets in-memory client state outside React components.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = '/login';
     }
   }
 
-  let data: any;
+  let data: unknown;
   const contentType = response.headers.get('content-type');
   if (contentType && contentType.includes('application/json')) {
     data = await response.json();
@@ -54,10 +63,15 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    const errorMsg =
-      data?.message ||
-      (Array.isArray(data?.message) ? data.message.join(', ') : null) ||
-      `HTTP Error ${response.status}: ${response.statusText}`;
+    const rawMsg =
+      typeof data === 'object' && data !== null && 'message' in data
+        ? (data as { message?: unknown }).message
+        : undefined;
+    const errorMsg = Array.isArray(rawMsg)
+      ? rawMsg.join(', ')
+      : typeof rawMsg === 'string' && rawMsg
+        ? rawMsg
+        : `HTTP Error ${response.status}: ${response.statusText}`;
     throw new ApiError(response.status, errorMsg, data);
   }
 
@@ -65,7 +79,10 @@ async function request<T>(
 }
 
 export const api = {
-  get: <T>(endpoint: string, query?: Record<string, any>) => {
+  get: <T>(
+    endpoint: string,
+    query?: Record<string, string | number | boolean | undefined | null>,
+  ) => {
     let url = endpoint;
     if (query) {
       const searchParams = new URLSearchParams();
@@ -82,21 +99,21 @@ export const api = {
     return request<T>(url, { method: 'GET' });
   },
 
-  post: <T>(endpoint: string, body?: any) => {
+  post: <T>(endpoint: string, body?: unknown) => {
     return request<T>(endpoint, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,
     });
   },
 
-  put: <T>(endpoint: string, body?: any) => {
+  put: <T>(endpoint: string, body?: unknown) => {
     return request<T>(endpoint, {
       method: 'PUT',
       body: body ? JSON.stringify(body) : undefined,
     });
   },
 
-  patch: <T>(endpoint: string, body?: any) => {
+  patch: <T>(endpoint: string, body?: unknown) => {
     return request<T>(endpoint, {
       method: 'PATCH',
       body: body ? JSON.stringify(body) : undefined,

@@ -6,8 +6,9 @@ import { Zap, Mail, Lock, ShieldAlert, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { setAuthSession, isAllowedAdminRole } from '@/lib/auth';
+import { ApiResponse, AuthSession } from '@/types/api';
 import { useToast } from '@/components/ui/Toast';
 
 export default function LoginPage() {
@@ -30,7 +31,13 @@ export default function LoginPage() {
     setErrorMessage(null);
 
     try {
-      const res: any = await api.post('/auth/login', {
+      const res = await api.post<
+        ApiResponse<{
+          accessToken: string;
+          refreshToken: string;
+          user: AuthSession['user'];
+        }>
+      >('/auth/login', {
         identifier: email.trim(),
         email: email.trim(),
         password,
@@ -57,11 +64,11 @@ export default function LoginPage() {
 
       toastSuccess(`Welcome back, ${user.profile?.fullName || user.email}!`);
       router.push('/overview');
-    } catch (err: any) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : err?.message || 'Login failed. Please verify your credentials.';
+    } catch (err: unknown) {
+      const msg = getErrorMessage(
+        err,
+        'Login failed. Please verify your credentials.',
+      );
       setErrorMessage(msg);
       toastError(msg);
     } finally {

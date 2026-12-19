@@ -15,17 +15,18 @@ export function formatNairaFromKobo(kobo: string | number | bigint | null | unde
   })}`;
 }
 
-export function formatDateTime(dateStr: any): string {
+export function formatDateTime(dateStr: unknown): string {
   if (!dateStr) return '—';
-  if (typeof dateStr === 'object') {
-    if (dateStr instanceof Date) {
-      dateStr = dateStr.toISOString();
-    } else {
-      return '—';
-    }
+  let normalized: string;
+  if (dateStr instanceof Date) {
+    normalized = dateStr.toISOString();
+  } else if (typeof dateStr === 'string' || typeof dateStr === 'number') {
+    normalized = String(dateStr);
+  } else {
+    return '—';
   }
   try {
-    const d = new Date(dateStr);
+    const d = new Date(normalized);
     if (isNaN(d.getTime())) return '—';
     return new Intl.DateTimeFormat('en-NG', {
       day: 'numeric',
@@ -40,17 +41,18 @@ export function formatDateTime(dateStr: any): string {
   }
 }
 
-export function formatDateShort(dateStr: any): string {
+export function formatDateShort(dateStr: unknown): string {
   if (!dateStr) return '—';
-  if (typeof dateStr === 'object') {
-    if (dateStr instanceof Date) {
-      dateStr = dateStr.toISOString();
-    } else {
-      return '—';
-    }
+  let normalized: string;
+  if (dateStr instanceof Date) {
+    normalized = dateStr.toISOString();
+  } else if (typeof dateStr === 'string' || typeof dateStr === 'number') {
+    normalized = String(dateStr);
+  } else {
+    return '—';
   }
   try {
-    const d = new Date(dateStr);
+    const d = new Date(normalized);
     if (isNaN(d.getTime())) return '—';
     return new Intl.DateTimeFormat('en-NG', {
       day: 'numeric',

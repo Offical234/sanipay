@@ -2,20 +2,18 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  Sliders,
   Plus,
   Edit2,
   RefreshCw,
   Key,
-  Shield,
-  CheckCircle2,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { SystemSetting } from '@/types/admin';
+import { ApiResponse } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -35,17 +33,20 @@ export default function SettingsPage() {
   const fetchSettings = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res: any = await api.get('/admin/system-settings');
+      const res = await api.get<ApiResponse<SystemSetting[]>>('/admin/system-settings');
       setSettings(res.data || []);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to load system settings');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to load system settings'));
     } finally {
       setIsLoading(false);
     }
   }, [toastError]);
 
   useEffect(() => {
-    fetchSettings();
+    const timer = setTimeout(() => {
+      void fetchSettings();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchSettings]);
 
   const handleOpenEdit = (setting: SystemSetting) => {
@@ -71,7 +72,7 @@ export default function SettingsPage() {
 
     setIsSaving(true);
     try {
-      const res: any = await api.put('/admin/system-settings', {
+      const res = await api.put<ApiResponse<SystemSetting>>('/admin/system-settings', {
         key: key.trim().toUpperCase(),
         value: value.trim(),
         description: description.trim() || undefined,
@@ -79,8 +80,8 @@ export default function SettingsPage() {
       toastSuccess(res.message || 'System setting successfully updated.');
       setModalOpen(false);
       fetchSettings();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to save system setting');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to save system setting'));
     } finally {
       setIsSaving(false);
     }
@@ -143,7 +144,7 @@ export default function SettingsPage() {
               {!isLoading && settings.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-500 text-sm">
-                    No custom settings defined. Click "Add Setting" to define platform flags.
+                    No custom settings defined. Click &quot;Add Setting&quot; to define platform flags.
                   </td>
                 </tr>
               )}

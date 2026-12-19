@@ -16,7 +16,6 @@ import {
   TrendingUp,
   Package,
   Layers,
-  Coins,
 } from 'lucide-react';
 import { Card, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -24,8 +23,9 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { NetworkPricing, DataPlan, ExamPinService, UtilityProviderPricing } from '@/types/admin';
+import { ApiResponse } from '@/types/api';
 import { useToast } from '@/components/ui/Toast';
 
 type PricingTab = 'exams' | 'data' | 'airtime' | 'utilities';
@@ -90,28 +90,37 @@ export default function PricingPage() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [netRes, planRes, examRes, utilRes]: any = await Promise.all([
-        api.get('/admin/pricing/networks').catch(() => ({ data: [] })),
-        api.get('/admin/pricing/data-plans', {
-          networkId: selectedNetworkFilter || undefined,
-        }).catch(() => ({ data: [] })),
-        api.get('/admin/pricing/exam-pins').catch(() => ({ data: [] })),
-        api.get('/admin/pricing/utilities').catch(() => ({ data: { electricity: [], cable: [] } })),
+      const [netRes, planRes, examRes, utilRes] = await Promise.all([
+        api.get<ApiResponse<NetworkPricing[]>>('/admin/pricing/networks').catch(() => ({ data: [] as NetworkPricing[] })),
+        api
+          .get<ApiResponse<DataPlan[]>>('/admin/pricing/data-plans', {
+            networkId: selectedNetworkFilter || undefined,
+          })
+          .catch(() => ({ data: [] as DataPlan[] })),
+        api.get<ApiResponse<ExamPinService[]>>('/admin/pricing/exam-pins').catch(() => ({ data: [] as ExamPinService[] })),
+        api
+          .get<ApiResponse<{ electricity: UtilityProviderPricing[]; cable: UtilityProviderPricing[] }>>(
+            '/admin/pricing/utilities',
+          )
+          .catch(() => ({ data: { electricity: [] as UtilityProviderPricing[], cable: [] as UtilityProviderPricing[] } })),
       ]);
 
       setNetworks(netRes.data || []);
       setDataPlans(planRes.data || []);
       setExamPins(examRes.data || []);
       setUtilities(utilRes.data || { electricity: [], cable: [] });
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to load pricing configurations');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to load pricing configurations'));
     } finally {
       setIsLoading(false);
     }
   }, [selectedNetworkFilter, toastError]);
 
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   // Handlers for Airtime
@@ -127,14 +136,14 @@ export default function PricingPage() {
 
     setIsUpdatingNetwork(true);
     try {
-      const res: any = await api.patch(`/admin/pricing/networks/${selectedNetwork.id}`, {
+      const res = await api.patch<ApiResponse<NetworkPricing>>(`/admin/pricing/networks/${selectedNetwork.id}`, {
         airtimeDiscountBps: Number(discountBps),
       });
       toastSuccess(res.message || 'Network airtime discount updated successfully');
       setNetworkModalOpen(false);
       fetchData();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update network discount');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update network discount'));
     } finally {
       setIsUpdatingNetwork(false);
     }
@@ -154,15 +163,15 @@ export default function PricingPage() {
 
     setIsUpdatingPlan(true);
     try {
-      const res: any = await api.patch(`/admin/pricing/data-plans/${selectedPlan.id}`, {
+      const res = await api.patch<ApiResponse<DataPlan>>(`/admin/pricing/data-plans/${selectedPlan.id}`, {
         sellingPriceKobo: Number(sellingPriceKobo),
         isActive: planIsActive,
       });
       toastSuccess(res.message || 'Data plan pricing updated successfully');
       setPlanModalOpen(false);
       fetchData();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update data plan');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update data plan'));
     } finally {
       setIsUpdatingPlan(false);
     }
@@ -185,7 +194,7 @@ export default function PricingPage() {
 
     setIsUpdatingExam(true);
     try {
-      const res: any = await api.patch(`/admin/pricing/exam-pins/${selectedExam.id}`, {
+      const res = await api.patch<ApiResponse<ExamPinService>>(`/admin/pricing/exam-pins/${selectedExam.id}`, {
         sellingPriceKobo: Number(examSellingPriceKobo),
         costPriceKobo: Number(examCostPriceKobo),
         stockAvailable: Number(examStockAvailable),
@@ -195,8 +204,8 @@ export default function PricingPage() {
       toastSuccess(res.message || 'Exam PIN pricing & stock updated successfully');
       setExamModalOpen(false);
       fetchData();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update exam PIN');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update exam PIN'));
     } finally {
       setIsUpdatingExam(false);
     }
@@ -211,7 +220,7 @@ export default function PricingPage() {
 
     setIsCreatingExam(true);
     try {
-      const res: any = await api.post('/admin/pricing/exam-pins', {
+      const res = await api.post<ApiResponse<ExamPinService>>('/admin/pricing/exam-pins', {
         code: newExamCode.trim().toUpperCase(),
         name: newExamName.trim(),
         description: newExamDescription.trim(),
@@ -226,8 +235,8 @@ export default function PricingPage() {
       setNewExamName('');
       setNewExamDescription('');
       fetchData();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to create exam PIN product');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to create exam PIN product'));
     } finally {
       setIsCreatingExam(false);
     }
@@ -248,15 +257,18 @@ export default function PricingPage() {
     setIsUpdatingUtility(true);
     try {
       const typeParam = selectedUtility.type === 'CABLE_TV' ? 'cable' : 'electricity';
-      const res: any = await api.patch(`/admin/pricing/utilities/${typeParam}/${selectedUtility.id}`, {
-        convenienceFeeKobo: Number(utilityFeeKobo),
-        isActive: utilityIsActive,
-      });
+      const res = await api.patch<ApiResponse<UtilityProviderPricing>>(
+        `/admin/pricing/utilities/${typeParam}/${selectedUtility.id}`,
+        {
+          convenienceFeeKobo: Number(utilityFeeKobo),
+          isActive: utilityIsActive,
+        },
+      );
       toastSuccess(res.message || 'Provider convenience fee updated successfully');
       setUtilityModalOpen(false);
       fetchData();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update utility fee');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update utility fee'));
     } finally {
       setIsUpdatingUtility(false);
     }
@@ -477,7 +489,7 @@ export default function PricingPage() {
                   {!isLoading && examPins.length === 0 && (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-500 text-sm">
-                        No exam PIN packages configured yet. Click "Add Exam PIN" to create one.
+                        No exam PIN packages configured yet. Click &quot;Add Exam PIN&quot; to create one.
                       </td>
                     </tr>
                   )}

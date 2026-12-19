@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Menu, Bell, Shield, Activity } from 'lucide-react';
+import { Menu, Shield, Activity } from 'lucide-react';
 import { getStoredUser } from '@/lib/auth';
 
 export interface HeaderProps {

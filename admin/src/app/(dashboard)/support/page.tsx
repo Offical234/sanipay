@@ -20,9 +20,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { SupportTicket } from '@/types/admin';
-import { PaginationMeta } from '@/types/api';
+import { ApiResponse, PaginationMeta } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -48,27 +48,30 @@ export default function SupportPage() {
   const fetchTickets = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params: any = { page, limit: 15 };
+      const params: Record<string, string | number> = { page, limit: 15 };
       if (statusFilter !== 'ALL') params.status = statusFilter;
       if (categoryFilter !== 'ALL') params.category = categoryFilter;
 
-      const res: any = await api.get('/support/tickets', params);
+      const res = await api.get<ApiResponse<SupportTicket[]>>('/support/tickets', params);
       setTickets(res.data || []);
       setMeta(res.meta || null);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to fetch support tickets');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to fetch support tickets'));
     } finally {
       setIsLoading(false);
     }
   }, [page, statusFilter, categoryFilter, toastError]);
 
   useEffect(() => {
-    fetchTickets();
+    const timer = setTimeout(() => {
+      void fetchTickets();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchTickets]);
 
   const handleOpenTicket = async (ticket: SupportTicket) => {
     try {
-      const res: any = await api.get(`/support/tickets/${ticket.id}`);
+      const res = await api.get<ApiResponse<SupportTicket>>(`/support/tickets/${ticket.id}`);
       setSelectedTicket(res.data || ticket);
       setNewStatus(res.data?.status || ticket.status);
       setNewPriority(res.data?.priority || ticket.priority);
@@ -90,11 +93,11 @@ export default function SupportPage() {
       });
       toastSuccess('Reply sent to customer successfully');
       setReplyText('');
-      const res: any = await api.get(`/support/tickets/${selectedTicket.id}`);
+      const res = await api.get<ApiResponse<SupportTicket>>(`/support/tickets/${selectedTicket.id}`);
       setSelectedTicket(res.data);
       fetchTickets();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to send message');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to send message'));
     } finally {
       setIsReplying(false);
     }
@@ -109,11 +112,11 @@ export default function SupportPage() {
         priority: newPriority,
       });
       toastSuccess('Ticket status updated');
-      const res: any = await api.get(`/support/tickets/${selectedTicket.id}`);
+      const res = await api.get<ApiResponse<SupportTicket>>(`/support/tickets/${selectedTicket.id}`);
       setSelectedTicket(res.data);
       fetchTickets();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to update ticket status');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to update ticket status'));
     } finally {
       setStatusUpdating(false);
     }

@@ -2,12 +2,10 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  RotateCcw,
   Plus,
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -15,9 +13,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { AdminRefund } from '@/types/admin';
-import { PaginationMeta } from '@/types/api';
+import { ApiResponse, PaginationMeta } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -38,18 +36,21 @@ export default function RefundsPage() {
   const fetchRefunds = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res: any = await api.get('/admin/refunds', { page, limit: 15 });
+      const res = await api.get<ApiResponse<AdminRefund[]>>('/admin/refunds', { page, limit: 15 });
       setRefunds(res.data || []);
       setMeta(res.meta || null);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to fetch refunds');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to fetch refunds'));
     } finally {
       setIsLoading(false);
     }
   }, [page, toastError]);
 
   useEffect(() => {
-    fetchRefunds();
+    const timer = setTimeout(() => {
+      void fetchRefunds();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchRefunds]);
 
   const handleProcessRefund = async (e: React.FormEvent) => {
@@ -61,7 +62,7 @@ export default function RefundsPage() {
 
     setIsProcessing(true);
     try {
-      const res: any = await api.post('/admin/refunds/process', {
+      const res = await api.post<ApiResponse<unknown>>('/admin/refunds/process', {
         transactionId: transactionId.trim(),
         reason: reason.trim(),
       });
@@ -70,8 +71,8 @@ export default function RefundsPage() {
       setTransactionId('');
       setReason('');
       fetchRefunds();
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Refund processing failed.');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Refund processing failed.'));
     } finally {
       setIsProcessing(false);
     }

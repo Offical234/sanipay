@@ -8,7 +8,6 @@ import {
   FileCode2,
   User,
   Cpu,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -16,11 +15,10 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { api, ApiError } from '@/lib/api';
+import { api, getErrorMessage } from '@/lib/api';
 import { AuditLogEntry } from '@/types/admin';
-import { PaginationMeta } from '@/types/api';
+import { ApiResponse, PaginationMeta } from '@/types/api';
 import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 
@@ -41,23 +39,26 @@ export default function AuditLogsPage() {
   const fetchAuditLogs = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params: any = { page, limit: 20 };
+      const params: Record<string, string | number> = { page, limit: 20 };
       if (actorTypeFilter !== 'ALL') params.actorType = actorTypeFilter;
       if (entityFilter !== 'ALL') params.targetEntity = entityFilter;
       if (search.trim()) params.action = search.trim();
 
-      const res: any = await api.get('/admin/audit-logs', params);
+      const res = await api.get<ApiResponse<AuditLogEntry[]>>('/admin/audit-logs', params);
       setLogs(res.data || []);
       setMeta(res.meta || null);
-    } catch (err: any) {
-      toastError(err instanceof ApiError ? err.message : 'Failed to fetch audit trail');
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, 'Failed to fetch audit trail'));
     } finally {
       setIsLoading(false);
     }
   }, [page, actorTypeFilter, entityFilter, search, toastError]);
 
   useEffect(() => {
-    fetchAuditLogs();
+    const timer = setTimeout(() => {
+      void fetchAuditLogs();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchAuditLogs]);
 
   const getActorBadge = (type: string) => {
