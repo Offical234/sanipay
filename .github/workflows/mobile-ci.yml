@@ -14,31 +14,32 @@ on:
 
 jobs:
   test:
-    name: Test & Analyze Flutter App
+    name: Typecheck & Bundle Expo App
     runs-on: ubuntu-latest
 
     defaults:
       run:
         working-directory: mobile
 
+    env:
+      EXPO_NO_TELEMETRY: 1
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          cache: true
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
 
       - name: Install Dependencies
-        run: flutter pub get
+        run: npm ci --legacy-peer-deps
 
-      - name: Run Flutter Tests
-        run: flutter test
+      - name: Run TypeScript Check
+        run: npx tsc --noEmit
+
+      - name: Export iOS & Android Bundles
+        run: npx expo export --platform ios --platform android --output-dir dist
