@@ -18,6 +18,7 @@ import {
   PaymentGatewayOption,
   TransferFundsDto,
   WalletHistoryQueryDto,
+  VirtualAccountBankOption,
 } from './dto/wallet.dto';
 
 @Injectable()
@@ -271,6 +272,78 @@ export class WalletService {
       accessCode: initResult.accessCode,
       gateway,
       currency: 'NGN',
+    };
+  }
+
+  // ──────────────────────── DEDICATED VIRTUAL ACCOUNT ──────────────────────
+
+  async getOrCreateVirtualAccount(
+    userId: string,
+    preferredBank: VirtualAccountBankOption = VirtualAccountBankOption.WEMA_BANK,
+  ) {
+    const existing = await this.prisma.virtualAccount.findFirst({
+      where: { userId, bankSlug: preferredBank, isActive: true },
+    });
+
+    if (existing) {
+      return {
+        message: 'Dedicated virtual account retrieved successfully',
+        data: {
+          id: existing.id,
+          accountNumber: existing.accountNumber,
+          accountName: existing.accountName,
+          bankName: existing.bankName,
+          bankSlug: existing.bankSlug,
+          provider: existing.provider,
+        },
+      };
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: { select: { fullName: true } } },
+    });
+    if (!user) {
+      throw new NotFoundException('User account not found.');
+    }
+
+    const fullName = (user.profile?.fullName || 'SaniPay User').trim();
+    const parts = fullName.split(/\s+/);
+    const firstName = parts[0] || 'SaniPay';
+    const lastName = parts.slice(1).join(' ') || 'Customer';
+
+    const generated = await this.paystackAdapter.createDedicatedVirtualAccount({
+      userId,
+      email: user.email,
+      firstName,
+      lastName,
+      phone: user.phone,
+      preferredBank,
+    });
+
+    const created = await this.prisma.virtualAccount.create({
+      data: {
+        userId,
+        accountNumber: generated.accountNumber,
+        accountName: generated.accountName,
+        bankName: generated.bankName,
+        bankSlug: generated.bankSlug,
+        provider: preferredBank === VirtualAccountBankOption.KUDA_BANK ? 'KUDA' : 'PAYSTACK',
+        providerReference: generated.providerReference,
+        isActive: true,
+      },
+    });
+
+    return {
+      message: 'Dedicated virtual account provisioned successfully',
+      data: {
+        id: created.id,
+        accountNumber: created.accountNumber,
+        accountName: created.accountName,
+        bankName: created.bankName,
+        bankSlug: created.bankSlug,
+        provider: created.provider,
+      },
     };
   }
 

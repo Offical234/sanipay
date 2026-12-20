@@ -48,6 +48,44 @@ export class PaymentsService {
       throw new BadRequestException('Webhook payload missing transaction reference');
     }
 
+    // Dedicated Virtual Account (bank transfer) incoming credit
+    const receiverAccountNumber =
+      body?.data?.metadata?.receiver_account_number ||
+      body?.data?.authorization?.receiver_bank_account_number;
+
+    if (parsed.channel === 'dedicated_nuban' && receiverAccountNumber) {
+      const existingTx = await this.prisma.transaction.findUnique({
+        where: { reference: parsed.reference },
+      });
+
+      if (!existingTx) {
+        const virtualAccount = await this.prisma.virtualAccount.findUnique({
+          where: { accountNumber: String(receiverAccountNumber) },
+        });
+        if (virtualAccount) {
+          await this.prisma.transaction.create({
+            data: {
+              userId: virtualAccount.userId,
+              reference: parsed.reference,
+              idempotencyKey: `dva_${parsed.reference}`,
+              type: 'WALLET_FUNDING',
+              status: 'PENDING',
+              amountKobo: parsed.amountKobo || 0n,
+              netAmountKobo: parsed.amountKobo || 0n,
+              currency: 'NGN',
+              providerName: 'PAYSTACK',
+              metadata: {
+                gateway: 'PAYSTACK',
+                channel: 'dedicated_nuban',
+                accountNumber: virtualAccount.accountNumber,
+                bankName: virtualAccount.bankName,
+              },
+            },
+          });
+        }
+      }
+    }
+
     // 3. Fulfill Payment & Credit Wallet
     await this._fulfillPayment({
       reference: parsed.reference,
@@ -87,6 +125,44 @@ export class PaymentsService {
 
     if (!parsed.reference) {
       throw new BadRequestException('Webhook payload missing transaction reference');
+    }
+
+    // Dedicated Virtual Account (bank transfer) incoming credit
+    const receiverAccountNumber =
+      body?.data?.metadata?.receiver_account_number ||
+      body?.data?.authorization?.receiver_bank_account_number;
+
+    if (parsed.channel === 'dedicated_nuban' && receiverAccountNumber) {
+      const existingTx = await this.prisma.transaction.findUnique({
+        where: { reference: parsed.reference },
+      });
+
+      if (!existingTx) {
+        const virtualAccount = await this.prisma.virtualAccount.findUnique({
+          where: { accountNumber: String(receiverAccountNumber) },
+        });
+        if (virtualAccount) {
+          await this.prisma.transaction.create({
+            data: {
+              userId: virtualAccount.userId,
+              reference: parsed.reference,
+              idempotencyKey: `dva_${parsed.reference}`,
+              type: 'WALLET_FUNDING',
+              status: 'PENDING',
+              amountKobo: parsed.amountKobo || 0n,
+              netAmountKobo: parsed.amountKobo || 0n,
+              currency: 'NGN',
+              providerName: 'PAYSTACK',
+              metadata: {
+                gateway: 'PAYSTACK',
+                channel: 'dedicated_nuban',
+                accountNumber: virtualAccount.accountNumber,
+                bankName: virtualAccount.bankName,
+              },
+            },
+          });
+        }
+      }
     }
 
     // 3. Fulfill Payment & Credit Wallet

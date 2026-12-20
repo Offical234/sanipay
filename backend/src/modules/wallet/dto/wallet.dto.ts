@@ -111,3 +111,20 @@ export class WalletHistoryQueryDto {
   @IsEnum(LedgerFilterType)
   type?: LedgerFilterType;
 }
+
+export enum VirtualAccountBankOption {
+  WEMA_BANK = 'wema-bank',
+  TITAN_PAYSTACK = 'titan-paystack',
+  KUDA_BANK = 'kuda-bank',
+}
+
+export class CreateVirtualAccountDto {
+  @ApiPropertyOptional({
+    enum: VirtualAccountBankOption,
+    example: VirtualAccountBankOption.WEMA_BANK,
+    description: 'Preferred bank for dedicated virtual account (wema-bank, titan-paystack, kuda-bank)',
+  })
+  @IsOptional()
+  @IsEnum(VirtualAccountBankOption)
+  preferredBank?: VirtualAccountBankOption = VirtualAccountBankOption.WEMA_BANK;
+}

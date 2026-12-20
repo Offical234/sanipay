@@ -641,6 +641,7 @@ export const inMemoryDb = {
   providerTransaction: new InMemoryTable<any>(),
   systemSetting: new InMemoryTable<any>(),
   refreshToken: new InMemoryTable<any>(),
+  virtualAccount: new InMemoryTable<any>(),
 
   hasModel(modelName: string): boolean {
     return modelName in this && typeof (this as any)[modelName] === 'object';

@@ -77,6 +77,10 @@ describe('WalletService', () => {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
       },
+      virtualAccount: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+      },
       $transaction: jest.fn(async (cb) => cb(prisma)),
     };
 
@@ -93,6 +97,13 @@ describe('WalletService', () => {
         reference: 'SP_FUND_123',
         checkoutUrl: 'https://checkout.paystack.com/access_sp_fund_123',
         accessCode: 'pstk_SP_FUND_123',
+      }),
+      createDedicatedVirtualAccount: jest.fn().mockResolvedValue({
+        accountNumber: '0123456789',
+        accountName: 'SANIPAY / SENDER USER',
+        bankName: 'Wema Bank',
+        bankSlug: 'wema-bank',
+        providerReference: 'DVA_WEMA_0123456789',
       }),
     };
 

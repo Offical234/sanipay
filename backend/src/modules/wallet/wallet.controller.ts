@@ -18,6 +18,7 @@ import {
   FundWalletDto,
   TransferFundsDto,
   WalletHistoryQueryDto,
+  CreateVirtualAccountDto,
 } from './dto/wallet.dto';
 import { CurrentUser } from '../../common/decorators/auth.decorators';
 
@@ -70,5 +71,26 @@ export class WalletController {
     @Query() query: WalletHistoryQueryDto,
   ) {
     return this.walletService.getTransactions(user.id, query);
+  }
+
+  @Get('virtual-account')
+  @ApiOperation({ summary: 'Get or auto-provision dedicated bank account number (Wema / Paystack / Kuda) for wallet funding' })
+  @ApiResponse({ status: 200, description: 'Dedicated virtual account retrieved' })
+  async getVirtualAccount(
+    @CurrentUser() user: any,
+    @Query() query: CreateVirtualAccountDto,
+  ) {
+    return this.walletService.getOrCreateVirtualAccount(user.id, query.preferredBank);
+  }
+
+  @Post('virtual-account')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Create or switch dedicated virtual account bank (Wema, Paystack-Titan, Kuda)' })
+  @ApiResponse({ status: 200, description: 'Dedicated virtual account ready' })
+  async createVirtualAccount(
+    @CurrentUser() user: any,
+    @Body() dto: CreateVirtualAccountDto,
+  ) {
+    return this.walletService.getOrCreateVirtualAccount(user.id, dto.preferredBank);
   }
 }

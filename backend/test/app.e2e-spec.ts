@@ -124,6 +124,11 @@ describe('SaniPay Backend API (e2e)', () => {
       update: jest.fn(),
       aggregate: jest.fn().mockResolvedValue({ _sum: { balanceKobo: 500000n } }),
     },
+    virtualAccount: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
+      create: jest.fn(),
+    },
     walletTransaction: {
       create: jest.fn().mockResolvedValue({ id: 'wtx_1' }),
       findMany: jest.fn().mockResolvedValue([]),

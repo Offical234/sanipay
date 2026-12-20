@@ -169,6 +169,7 @@ model User {
   supportTickets      SupportTicket[]
   refunds             Refund[]
   refreshTokens       RefreshToken[]
+  virtualAccounts     VirtualAccount[]
 
   @@index([email])
   @@index([phone])
@@ -249,6 +250,25 @@ model WalletTransaction {
   @@index([walletId, createdAt])
   @@index([transactionId])
   @@map("wallet_transactions")
+}
+
+model VirtualAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  accountNumber     String   @unique @map("account_number") @db.VarChar(20)
+  accountName       String   @map("account_name") @db.VarChar(255)
+  bankName          String   @map("bank_name") @db.VarChar(100)
+  bankSlug          String   @map("bank_slug") @db.VarChar(50)
+  provider          String   @default("PAYSTACK") @db.VarChar(30)
+  providerReference String?  @map("provider_reference") @db.VarChar(120)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("virtual_accounts")
 }
 
 // -------------------------------------------------------------

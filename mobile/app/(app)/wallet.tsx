@@ -7,6 +7,9 @@ import {
   TouchableOpacity,
   Alert,
   RefreshControl,
+  ActivityIndicator,
+  Platform,
+  Share,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +31,23 @@ interface VerifyPaymentResponse {
   message?: string;
 }
 
+interface VirtualAccountInfo {
+  id: string;
+  accountNumber: string;
+  accountName: string;
+  bankName: string;
+  bankSlug: string;
+  provider: string;
+}
+
+type PreferredBank = 'wema-bank' | 'titan-paystack' | 'kuda-bank';
+
+const BANK_OPTIONS: Array<{ slug: PreferredBank; label: string }> = [
+  { slug: 'wema-bank', label: 'Wema Bank' },
+  { slug: 'titan-paystack', label: 'Paystack-Titan' },
+  { slug: 'kuda-bank', label: 'Kuda Bank' },
+];
+
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 20000];
 
 export default function WalletScreen() {
@@ -41,12 +61,42 @@ export default function WalletScreen() {
   const [verifyingRef, setVerifyingRef] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<string | null>(null);
   const [showBalance, setShowBalance] = useState(true);
+  const [preferredBank, setPreferredBank] = useState<PreferredBank>('wema-bank');
+  const [virtualAccount, setVirtualAccount] = useState<VirtualAccountInfo | null>(null);
+  const [loadingAccount, setLoadingAccount] = useState(false);
+
+  const fetchVirtualAccount = useCallback(async (bank: PreferredBank) => {
+    setLoadingAccount(true);
+    try {
+      const account = await api.get<VirtualAccountInfo>(Endpoints.virtualAccount, {
+        preferredBank: bank,
+      });
+      setVirtualAccount(account);
+    } catch {
+      // Keep existing state if request fails
+    } finally {
+      setLoadingAccount(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       fetchWallet();
-    }, [fetchWallet]),
+      fetchVirtualAccount(preferredBank);
+    }, [fetchWallet, fetchVirtualAccount, preferredBank]),
   );
+
+  const handleCopyAccount = async () => {
+    if (!virtualAccount) return;
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(virtualAccount.accountNumber);
+      Alert.alert('Copied', `${virtualAccount.accountNumber} (${virtualAccount.bankName}) copied.`);
+      return;
+    }
+    await Share.share({
+      message: `Bank: ${virtualAccount.bankName}\nAccount Number: ${virtualAccount.accountNumber}\nAccount Name: ${virtualAccount.accountName}`,
+    });
+  };
 
   const verifyFundingReference = async (reference: string) => {
     setVerifyingRef(reference);
@@ -174,8 +224,57 @@ export default function WalletScreen() {
           </View>
         </Card>
 
+        {/* Dedicated Bank Account Section */}
+        <Text style={styles.sectionTitle}>Bank Transfer (Instant Account)</Text>
+        <Card style={styles.dvaCard}>
+          <View style={styles.bankTabs}>
+            {BANK_OPTIONS.map((b) => {
+              const active = preferredBank === b.slug;
+              return (
+                <TouchableOpacity
+                  key={b.slug}
+                  style={[styles.bankTab, active && styles.bankTabActive]}
+                  onPress={() => {
+                    setPreferredBank(b.slug);
+                    void fetchVirtualAccount(b.slug);
+                  }}
+                >
+                  <Text style={[styles.bankTabText, active && styles.bankTabTextActive]}>
+                    {b.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {loadingAccount ? (
+            <ActivityIndicator color={Colors.primary} style={{ marginVertical: 16 }} />
+          ) : virtualAccount ? (
+            <View style={styles.dvaBody}>
+              <Text style={styles.dvaBank}>{virtualAccount.bankName}</Text>
+              <View style={styles.dvaRow}>
+                <Text style={styles.dvaNumber} selectable>
+                  {virtualAccount.accountNumber}
+                </Text>
+                <TouchableOpacity style={styles.copyBtn} onPress={handleCopyAccount}>
+                  <Ionicons name="copy-outline" size={16} color={Colors.black} />
+                  <Text style={styles.copyBtnText}>Copy</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.dvaName}>{virtualAccount.accountName}</Text>
+              <Text style={styles.dvaHint}>
+                Transfer any amount to this account from any bank app (Kuda, OPay, GTBank, Access, etc.) to fund your wallet.
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.dvaHint}>
+              Unable to load bank account right now. Pull to refresh to retry.
+            </Text>
+          )}
+        </Card>
+
         {/* Top Up Section */}
-        <Text style={styles.sectionTitle}>Fund Wallet</Text>
+        <Text style={styles.sectionTitle}>Fund via Card / Checkout</Text>
 
         <Card style={styles.fundCard}>
           <Text style={styles.label}>Choose Quick Amount</Text>
@@ -426,5 +525,86 @@ const styles = StyleSheet.create({
   },
   verifyBtn: {
     marginTop: 10,
+  },
+  dvaCard: {
+    padding: 18,
+    borderRadius: 20,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: Colors.primary + '35',
+  },
+  bankTabs: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+  },
+  bankTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    backgroundColor: Colors.darkBackground,
+    borderWidth: 1,
+    borderColor: Colors.darkBorder,
+  },
+  bankTabActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '20',
+  },
+  bankTabText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textLightSecondary,
+  },
+  bankTabTextActive: {
+    color: Colors.primary,
+    fontWeight: '700',
+  },
+  dvaBody: {
+    gap: 6,
+  },
+  dvaBank: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  dvaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  dvaNumber: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: Colors.textLightPrimary,
+    letterSpacing: 1.5,
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  copyBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  dvaName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textLightPrimary,
+  },
+  dvaHint: {
+    fontSize: 12,
+    color: Colors.textLightSecondary,
+    lineHeight: 17,
+    marginTop: 4,
   },
 });
