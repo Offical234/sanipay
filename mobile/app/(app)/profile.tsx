@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Card, Badge } from '../../src/components/ui/Card';
@@ -22,6 +22,12 @@ import { Endpoints } from '../../src/api/endpoints';
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, logout, refreshProfile } = useAuthStore();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshProfile();
+    }, [refreshProfile]),
+  );
 
   // Change Password Modal
   const [showPasswordModal, setShowPasswordModal] = useState(false);

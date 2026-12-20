@@ -41,7 +41,9 @@ export const Endpoints = {
   walletTransactions: '/wallet/transactions',
 
   // VTU: Airtime & Data
+  airtimeNetworks: '/airtime/networks',
   purchaseAirtime: '/airtime/purchase',
+  dataNetworks: '/data/networks',
   dataPlans: '/data/plans',
   purchaseData: '/data/purchase',
 

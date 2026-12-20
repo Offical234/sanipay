@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Card, Badge } from '../../src/components/ui/Card';
@@ -54,11 +55,7 @@ export default function SupportScreen() {
   const [replyText, setReplyText] = useState('');
   const [replying, setReplying] = useState(false);
 
-  useEffect(() => {
-    fetchTickets();
-  }, []);
-
-  const fetchTickets = async () => {
+  const fetchTickets = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get<{ items: SupportTicket[] } | SupportTicket[]>(
@@ -74,7 +71,13 @@ export default function SupportScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchTickets();
+    }, [fetchTickets]),
+  );
 
   const handleOpenTicketDetails = async (ticket: SupportTicket) => {
     setSelectedTicket(ticket);

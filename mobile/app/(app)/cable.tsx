@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Card } from '../../src/components/ui/Card';
@@ -86,11 +86,7 @@ export default function CableScreen() {
   const [customerName, setCustomerName] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
-  useEffect(() => {
-    fetchProviders();
-  }, []);
-
-  const fetchProviders = async () => {
+  const fetchProviders = useCallback(async () => {
     try {
       const res = await api.get<CableProvider[]>(Endpoints.cableProviders);
       if (Array.isArray(res) && res.length > 0) {
@@ -102,15 +98,27 @@ export default function CableScreen() {
           })),
         }));
         setProviders(normalized);
-        setSelectedProvider(normalized[0]);
-        if (normalized[0].packages.length > 0) {
-          setSelectedPackage(normalized[0].packages[0]);
-        }
+        setSelectedProvider((prev) => {
+          const match = normalized.find((p) => p.code === prev.code) ?? normalized[0];
+          if (match.packages.length > 0) {
+            setSelectedPackage((prevPkg) =>
+              match.packages.find((pkg) => pkg.code === prevPkg?.code) ?? match.packages[0],
+            );
+          }
+          return match;
+        });
       }
     } catch {
       // Fallback to defaults
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchProviders();
+      fetchWallet();
+    }, [fetchProviders, fetchWallet]),
+  );
 
   const handleProviderSelect = (prov: CableProvider) => {
     setSelectedProvider(prov);

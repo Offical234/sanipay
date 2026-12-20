@@ -25,13 +25,37 @@ export class DataService {
     @Inject(VTU_PROVIDER) private readonly vtuProvider: IVTUProvider,
   ) {}
 
+  // ──────────────────────────── GET DATA NETWORKS ──────────────────────────
+
+  async getNetworks() {
+    const networks = await this.prisma.network.findMany({
+      where: { isActive: true, dataEnabled: true },
+      orderBy: { name: 'asc' },
+    });
+
+    return {
+      message: 'Active data networks retrieved successfully',
+      data: networks.map((net) => ({
+        id: net.id,
+        code: net.code,
+        name: net.name,
+        airtimeEnabled: net.airtimeEnabled,
+        dataEnabled: net.dataEnabled,
+      })),
+    };
+  }
+
   // ──────────────────────────── GET DATA PLANS ─────────────────────────────
 
   async getDataPlans(networkCode?: TelecomNetworkCode) {
     const plans = await this.prisma.dataPlan.findMany({
       where: {
         isActive: true,
-        ...(networkCode ? { network: { code: networkCode } } : {}),
+        network: {
+          isActive: true,
+          dataEnabled: true,
+          ...(networkCode ? { code: networkCode } : {}),
+        },
       },
       include: {
         network: {

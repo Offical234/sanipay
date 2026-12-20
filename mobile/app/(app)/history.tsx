@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Modal,
   Platform,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Card, Badge } from '../../src/components/ui/Card';
@@ -32,9 +33,11 @@ export default function HistoryScreen() {
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
-  useEffect(() => {
-    fetchTransactions(true);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchTransactions(true);
+    }, [fetchTransactions]),
+  );
 
   const filteredTransactions = transactions.filter((tx) => {
     if (activeFilter === 'ALL') return true;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   RefreshControl,
   Animated,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useWalletStore } from '../../src/stores/walletStore';
@@ -33,7 +33,7 @@ const SERVICES: ServiceItem[] = [
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, refreshProfile } = useAuthStore();
   const { wallet, fetchWallet } = useWalletStore();
   const { transactions, fetchTransactions } = useTransactionsStore();
   const { unreadCount, fetchUnreadCount } = useNotificationsStore();
@@ -41,14 +41,24 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    loadData();
-    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-  }, []);
+  const loadData = useCallback(async () => {
+    await Promise.all([
+      fetchWallet(),
+      fetchTransactions(true),
+      fetchUnreadCount(),
+      refreshProfile(),
+    ]);
+  }, [fetchWallet, fetchTransactions, fetchUnreadCount, refreshProfile]);
 
-  const loadData = async () => {
-    await Promise.all([fetchWallet(), fetchTransactions(true), fetchUnreadCount()]);
-  };
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+  }, [fadeAnim]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert,
   ActivityIndicator,
@@ -11,14 +11,27 @@ import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 import { Colors } from '../../src/theme/colors';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
-const NETWORKS = [
+const NETWORK_META: Record<string, { label: string; color: string }> = {
+  MTN: { label: 'MTN', color: Colors.mtnYellow },
+  AIRTEL: { label: 'Airtel', color: Colors.airtelRed },
+  GLO: { label: 'Glo', color: Colors.gloGreen },
+  NINE_MOBILE: { label: '9Mobile', color: Colors.nineMobileGreen },
+};
+
+const DEFAULT_NETWORKS = [
   { id: 'MTN', label: 'MTN', color: Colors.mtnYellow },
   { id: 'AIRTEL', label: 'Airtel', color: Colors.airtelRed },
   { id: 'GLO', label: 'Glo', color: Colors.gloGreen },
   { id: 'NINE_MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
 ];
+
+interface ApiNetwork {
+  id: string;
+  code: string;
+  name: string;
+}
 
 interface DataPlan {
   id: string;
@@ -39,6 +52,7 @@ export default function DataScreen() {
   const router = useRouter();
   const { fetchWallet } = useWalletStore();
   const { fetchTransactions } = useTransactionsStore();
+  const [networks, setNetworks] = useState(DEFAULT_NETWORKS);
   const [network, setNetwork] = useState('MTN');
   const [phone, setPhone] = useState('');
   const [pin, setPin] = useState('');
@@ -47,11 +61,25 @@ export default function DataScreen() {
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchPlans(network);
-  }, [network]);
+  const fetchNetworks = useCallback(async () => {
+    try {
+      const res = await api.get<ApiNetwork[]>(Endpoints.dataNetworks);
+      if (Array.isArray(res) && res.length > 0) {
+        const mapped = res.map((n) => {
+          const meta = NETWORK_META[n.code] ?? { label: n.name, color: Colors.primary };
+          return { id: n.code, label: meta.label, color: meta.color };
+        });
+        setNetworks(mapped);
+        setNetwork((prev) =>
+          mapped.some((m) => m.id === prev) ? prev : mapped[0].id,
+        );
+      }
+    } catch {
+      // Keep fallback networks
+    }
+  }, []);
 
-  const fetchPlans = async (net: string) => {
+  const fetchPlans = useCallback(async (net: string) => {
     setLoadingPlans(true);
     setSelectedPlan(null);
     try {
@@ -62,7 +90,14 @@ export default function DataScreen() {
     } finally {
       setLoadingPlans(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchNetworks();
+      fetchPlans(network);
+    }, [fetchNetworks, fetchPlans, network]),
+  );
 
   const handlePurchase = async () => {
     const cleanPhone = phone.trim();
@@ -103,7 +138,7 @@ export default function DataScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>Select Network</Text>
         <View style={styles.networkRow}>
-          {NETWORKS.map((n) => (
+          {networks.map((n) => (
             <TouchableOpacity
               key={n.id}
               style={[

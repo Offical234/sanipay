@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenWrapper } from '../../src/components/layout/ScreenWrapper';
 import { Card } from '../../src/components/ui/Card';
@@ -53,21 +53,24 @@ export default function ElectricityScreen() {
   const [customerName, setCustomerName] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
-  useEffect(() => {
-    fetchProviders();
-  }, []);
-
-  const fetchProviders = async () => {
+  const fetchProviders = useCallback(async () => {
     try {
       const res = await api.get<Provider[]>(Endpoints.electricityProviders);
       if (Array.isArray(res) && res.length > 0) {
         setProviders(res);
-        setSelectedProvider(res[0]);
+        setSelectedProvider((prev) => res.find((p) => p.code === prev.code) ?? res[0]);
       }
     } catch {
       // Fallback to default DisCos
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchProviders();
+      fetchWallet();
+    }, [fetchProviders, fetchWallet]),
+  );
 
   const handleVerifyMeter = async () => {
     if (!meterNumber.trim() || meterNumber.length < 6) {

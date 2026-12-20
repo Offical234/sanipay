@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
@@ -13,12 +13,27 @@ import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 import { Colors } from '../../src/theme/colors';
 
-const NETWORKS = [
-  { id: 'MTN', label: 'MTN', color: Colors.mtnYellow },
-  { id: 'AIRTEL', label: 'Airtel', color: Colors.airtelRed },
-  { id: 'GLO', label: 'Glo', color: Colors.gloGreen },
-  { id: 'NINE_MOBILE', label: '9Mobile', color: Colors.nineMobileGreen },
+const NETWORK_META: Record<string, { label: string; color: string }> = {
+  MTN: { label: 'MTN', color: Colors.mtnYellow },
+  AIRTEL: { label: 'Airtel', color: Colors.airtelRed },
+  GLO: { label: 'Glo', color: Colors.gloGreen },
+  NINE_MOBILE: { label: '9Mobile', color: Colors.nineMobileGreen },
+};
+
+const DEFAULT_NETWORKS = [
+  { id: 'MTN', label: 'MTN', color: Colors.mtnYellow, discountPercent: '' },
+  { id: 'AIRTEL', label: 'Airtel', color: Colors.airtelRed, discountPercent: '' },
+  { id: 'GLO', label: 'Glo', color: Colors.gloGreen, discountPercent: '' },
+  { id: 'NINE_MOBILE', label: '9Mobile', color: Colors.nineMobileGreen, discountPercent: '' },
 ];
+
+interface ApiNetwork {
+  id: string;
+  code: string;
+  name: string;
+  discountBps?: number;
+  discountPercent?: string;
+}
 
 const AMOUNTS = ['100', '200', '500', '1000', '2000', '5000'];
 
@@ -26,11 +41,41 @@ export default function AirtimeScreen() {
   const router = useRouter();
   const { fetchWallet } = useWalletStore();
   const { fetchTransactions } = useTransactionsStore();
+  const [networks, setNetworks] = useState(DEFAULT_NETWORKS);
   const [network, setNetwork] = useState('MTN');
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const fetchNetworks = useCallback(async () => {
+    try {
+      const res = await api.get<ApiNetwork[]>(Endpoints.airtimeNetworks);
+      if (Array.isArray(res) && res.length > 0) {
+        const mapped = res.map((n) => {
+          const meta = NETWORK_META[n.code] ?? { label: n.name, color: Colors.primary };
+          return {
+            id: n.code,
+            label: meta.label,
+            color: meta.color,
+            discountPercent: n.discountPercent ?? '',
+          };
+        });
+        setNetworks(mapped);
+        setNetwork((prev) =>
+          mapped.some((m) => m.id === prev) ? prev : mapped[0].id,
+        );
+      }
+    } catch {
+      // Keep fallback networks
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchNetworks();
+    }, [fetchNetworks]),
+  );
 
   const handlePurchase = async () => {
     const cleanPhone = phone.trim();
@@ -74,7 +119,7 @@ export default function AirtimeScreen() {
         {/* Network selector */}
         <Text style={styles.label}>Select Network</Text>
         <View style={styles.networkRow}>
-          {NETWORKS.map((n) => (
+          {networks.map((n) => (
             <TouchableOpacity
               key={n.id}
               style={[
@@ -85,14 +130,19 @@ export default function AirtimeScreen() {
               activeOpacity={0.75}
             >
               <View style={[styles.networkDot, { backgroundColor: n.color }]} />
-              <Text
-                style={[
-                  styles.networkLabel,
-                  network === n.id && { color: n.color, fontWeight: '700' },
-                ]}
-              >
-                {n.label}
-              </Text>
+              <View>
+                <Text
+                  style={[
+                    styles.networkLabel,
+                    network === n.id && { color: n.color, fontWeight: '700' },
+                  ]}
+                >
+                  {n.label}
+                </Text>
+                {n.discountPercent ? (
+                  <Text style={styles.discountText}>{n.discountPercent} off</Text>
+                ) : null}
+              </View>
             </TouchableOpacity>
           ))}
         </View>
@@ -173,6 +223,7 @@ const styles = StyleSheet.create({
   },
   networkDot: { width: 8, height: 8, borderRadius: 4 },
   networkLabel: { fontSize: 13, color: Colors.textLightSecondary },
+  discountText: { fontSize: 10, fontWeight: '700', color: Colors.success, marginTop: 1 },
   amountGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
   amountBtn: {
     width: '30%', borderWidth: 1, borderColor: Colors.darkBorder,

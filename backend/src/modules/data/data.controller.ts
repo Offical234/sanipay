@@ -10,6 +10,14 @@ export class DataController {
   constructor(private readonly dataService: DataService) {}
 
   @Public()
+  @Get('networks')
+  @ApiOperation({ summary: 'List active telecom networks with data bundles enabled' })
+  @ApiResponse({ status: 200, description: 'Active data networks retrieved successfully' })
+  async getDataNetworks() {
+    return this.dataService.getNetworks();
+  }
+
+  @Public()
   @Get('plans')
   @ApiOperation({ summary: 'List available data plans dynamically' })
   @ApiResponse({ status: 200, description: 'Data plans retrieved successfully' })
