@@ -24,6 +24,8 @@ interface Provider {
   id?: string;
   code: string;
   name: string;
+  convenienceFeeKobo?: string | number;
+  convenienceFeeFormatted?: string;
 }
 
 const DEFAULT_DISCOS: Provider[] = [
@@ -98,6 +100,10 @@ export default function ElectricityScreen() {
     }
   };
 
+  const feeKobo = Number(selectedProvider.convenienceFeeKobo ?? 0) || 0;
+  const parsedAmount = parseInt(amount, 10) || 0;
+  const totalPayableKobo = parsedAmount * 100 + feeKobo;
+
   const handlePay = async () => {
     if (!meterNumber.trim() || meterNumber.trim().length < 6 || meterNumber.trim().length > 20) {
       Alert.alert('Invalid Meter', 'Please enter a valid meter number (6 to 20 characters).');
@@ -108,7 +114,7 @@ export default function ElectricityScreen() {
       Alert.alert('Invalid Amount', 'Minimum electricity payment is ₦500.');
       return;
     }
-    if (wallet && wallet.balanceKobo < numAmount * 100) {
+    if (wallet && wallet.balanceKobo < totalPayableKobo) {
       Alert.alert('Insufficient Balance', 'Please fund your wallet to complete this payment.');
       return;
     }
@@ -268,6 +274,32 @@ export default function ElectricityScreen() {
             keyboardType="phone-pad"
           />
 
+          {(parsedAmount > 0 || feeKobo > 0) && (
+            <View style={styles.totalBox}>
+              <View style={styles.totalRow}>
+                <Text style={styles.totalSubLabel}>Electricity Amount</Text>
+                <Text style={styles.totalSubValue}>
+                  ₦{parsedAmount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+                </Text>
+              </View>
+              {feeKobo > 0 && (
+                <View style={styles.totalRow}>
+                  <Text style={styles.totalSubLabel}>Convenience Fee</Text>
+                  <Text style={styles.totalSubValue}>
+                    {selectedProvider.convenienceFeeFormatted ||
+                      `₦${(feeKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`}
+                  </Text>
+                </View>
+              )}
+              <View style={[styles.totalRow, styles.totalDivider]}>
+                <Text style={styles.totalLabel}>Total Payable</Text>
+                <Text style={styles.totalValue}>
+                  ₦{(totalPayableKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+                </Text>
+              </View>
+            </View>
+          )}
+
           <Input
             label="4-Digit Transaction PIN"
             placeholder="••••"
@@ -425,5 +457,44 @@ const styles = StyleSheet.create({
   },
   payBtn: {
     marginTop: 16,
+  },
+  totalBox: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.darkBackground,
+    borderWidth: 1,
+    borderColor: Colors.darkBorder,
+    marginBottom: 16,
+    gap: 8,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  totalDivider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.darkBorder,
+    paddingTop: 8,
+    marginTop: 2,
+  },
+  totalSubLabel: {
+    fontSize: 13,
+    color: Colors.textLightSecondary,
+  },
+  totalSubValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textLightPrimary,
+  },
+  totalLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.textLightSecondary,
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.primary,
   },
 });

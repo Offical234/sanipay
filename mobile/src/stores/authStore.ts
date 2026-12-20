@@ -14,6 +14,9 @@ export interface User {
   isPhoneVerified: boolean;
   hasTransactionPin: boolean;
   referralCode: string;
+  address?: string | null;
+  state?: string | null;
+  lga?: string | null;
   createdAt: string;
 }
 

@@ -37,6 +37,7 @@ export const Endpoints = {
   // Wallet
   wallet: '/wallet/balance',
   fundWallet: '/wallet/fund/initialize',
+  verifyPayment: '/payments/verify',
   walletTransfer: '/wallet/transfer',
   walletTransactions: '/wallet/transactions',
 

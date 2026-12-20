@@ -1,17 +1,12 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { Endpoints } from '../api/endpoints';
+import {
+  normalizeTransaction,
+  NormalizedTransaction,
+} from '../utils/formatters';
 
-export interface Transaction {
-  id: string;
-  reference: string;
-  type: string;
-  status: string;
-  amountKobo: number;
-  amountFormatted: string;
-  description: string;
-  createdAt: string;
-}
+export type Transaction = NormalizedTransaction;
 
 interface TransactionsState {
   transactions: Transaction[];
@@ -22,9 +17,6 @@ interface TransactionsState {
   fetchTransactions: (reset?: boolean) => Promise<void>;
   clearTransactions: () => void;
 }
-
-const formatNaira = (kobo: number) =>
-  `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
 
 export const useTransactionsStore = create<TransactionsState>((set, get) => ({
   transactions: [],
@@ -56,23 +48,7 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
       >(Endpoints.transactions, { page: currentPage, limit: 20 });
 
       const items = Array.isArray(res.data) ? res.data : [];
-      const formatted = items.map((t) => {
-        const amountKobo = Number(t.amountKobo) || 0;
-        const description =
-          t.description ||
-          [t.title, t.subtitle].filter(Boolean).join(' · ') ||
-          t.type;
-        return {
-          id: t.id,
-          reference: t.reference,
-          type: t.type,
-          status: t.status,
-          amountKobo,
-          amountFormatted: t.amountFormatted ?? formatNaira(amountKobo),
-          description,
-          createdAt: t.createdAt,
-        };
-      });
+      const formatted = items.map(normalizeTransaction);
 
       const totalPages = res.meta?.totalPages ?? 1;
       set({

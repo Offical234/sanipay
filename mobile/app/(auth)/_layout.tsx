@@ -7,6 +7,7 @@ export default function AuthLayout() {
       <Stack.Screen name="register" />
       <Stack.Screen name="verify-otp" />
       <Stack.Screen name="setup-pin" />
+      <Stack.Screen name="forgot-password" />
     </Stack>
   );
 }

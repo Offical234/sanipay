@@ -29,6 +29,8 @@ interface PackageItem {
 interface CableProvider {
   code: string;
   name: string;
+  convenienceFeeKobo?: string | number;
+  convenienceFeeFormatted?: string;
   packages: PackageItem[];
 }
 
@@ -154,7 +156,9 @@ export default function CableScreen() {
   };
 
   const totalKobo = selectedPackage ? selectedPackage.priceKobo * months : 0;
-  const totalNaira = totalKobo / 100;
+  const feeKobo = Number(selectedProvider.convenienceFeeKobo ?? 0) || 0;
+  const grandTotalKobo = totalKobo + feeKobo;
+  const totalNaira = grandTotalKobo / 100;
 
   const handlePay = async () => {
     if (!smartcardNumber.trim() || smartcardNumber.trim().length < 8) {
@@ -169,7 +173,7 @@ export default function CableScreen() {
       Alert.alert('Invalid Amount', 'Minimum cable subscription is ₦1,000.00.');
       return;
     }
-    if (wallet && wallet.balanceKobo < totalKobo) {
+    if (wallet && wallet.balanceKobo < grandTotalKobo) {
       Alert.alert('Insufficient Balance', 'Please fund your wallet to complete this subscription.');
       return;
     }
@@ -320,10 +324,27 @@ export default function CableScreen() {
 
           {/* Total Summary */}
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Total Payable</Text>
-            <Text style={styles.totalValue}>
-              ₦{totalNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
-            </Text>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalSubLabel}>Bouquet ({months}M)</Text>
+              <Text style={styles.totalSubValue}>
+                ₦{(totalKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+              </Text>
+            </View>
+            {feeKobo > 0 && (
+              <View style={styles.totalRow}>
+                <Text style={styles.totalSubLabel}>Convenience Fee</Text>
+                <Text style={styles.totalSubValue}>
+                  {selectedProvider.convenienceFeeFormatted ||
+                    `₦${(feeKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`}
+                </Text>
+              </View>
+            )}
+            <View style={[styles.totalRow, styles.totalDivider]}>
+              <Text style={styles.totalLabel}>Total Payable</Text>
+              <Text style={styles.totalValue}>
+                ₦{totalNaira.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+              </Text>
+            </View>
           </View>
 
           <Input
@@ -513,15 +534,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   totalBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     padding: 16,
     borderRadius: 12,
     backgroundColor: Colors.darkBackground,
     borderWidth: 1,
     borderColor: Colors.darkBorder,
     marginBottom: 16,
+    gap: 8,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  totalDivider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.darkBorder,
+    paddingTop: 8,
+    marginTop: 2,
+  },
+  totalSubLabel: {
+    fontSize: 13,
+    color: Colors.textLightSecondary,
+  },
+  totalSubValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textLightPrimary,
   },
   totalLabel: {
     fontSize: 14,

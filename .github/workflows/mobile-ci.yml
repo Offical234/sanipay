@@ -39,7 +39,10 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Run TypeScript Check
-        run: npx tsc --noEmit
+        run: npm run typecheck
+
+      - name: Run Unit Tests
+        run: npm test
 
       - name: Export iOS & Android Bundles
         run: npx expo export --platform ios --platform android --output-dir dist

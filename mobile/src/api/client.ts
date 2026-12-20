@@ -71,6 +71,13 @@ export const storage = {
   },
 };
 
+// ─── Unauthorized Callback (avoids circular import with authStore) ───────────
+let unauthorizedHandler: (() => void | Promise<void>) | null = null;
+
+export function setUnauthorizedHandler(handler: () => void | Promise<void>): void {
+  unauthorizedHandler = handler;
+}
+
 // ─── Axios Instance ────────────────────────────────────────────────────────────
 const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -95,10 +102,19 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const requestUrl: string = originalRequest?.url || '';
+    const isAuthEndpoint =
+      requestUrl.includes(Endpoints.login) ||
+      requestUrl.includes(Endpoints.register) ||
+      requestUrl.includes(Endpoints.refreshToken);
+
+    if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
         const refreshToken = await storage.getRefreshToken();
+        if (!refreshToken) {
+          throw new Error('No refresh token');
+        }
         const res = await axios.post(`${API_BASE_URL}${Endpoints.refreshToken}`, {
           refreshToken,
         });
@@ -111,7 +127,9 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch {
         await storage.clearAll();
-        return Promise.reject(error);
+        if (unauthorizedHandler) {
+          await unauthorizedHandler();
+        }
       }
     }
     // Normalise error message from NestJS response envelope

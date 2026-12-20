@@ -1,13 +1,9 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { Endpoints } from '../api/endpoints';
+import { normalizeWallet, NormalizedWallet } from '../utils/formatters';
 
-export interface Wallet {
-  id: string;
-  balanceKobo: number;
-  balanceFormatted: string;
-  currency: string;
-}
+export type Wallet = NormalizedWallet;
 
 interface WalletState {
   wallet: Wallet | null;
@@ -16,9 +12,6 @@ interface WalletState {
   fetchWallet: () => Promise<void>;
   clearWallet: () => void;
 }
-
-const formatNaira = (kobo: number) =>
-  `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
 
 export const useWalletStore = create<WalletState>((set) => ({
   wallet: null,
@@ -35,14 +28,7 @@ export const useWalletStore = create<WalletState>((set) => ({
         balanceFormatted?: string;
         currency: string;
       }>(Endpoints.wallet);
-      const balanceKobo = Number(raw.balanceKobo) || 0;
-      const wallet: Wallet = {
-        id: raw.walletId ?? raw.id ?? '',
-        balanceKobo,
-        currency: raw.currency,
-        balanceFormatted: raw.balanceFormatted ?? formatNaira(balanceKobo),
-      };
-      set({ wallet, isLoading: false });
+      set({ wallet: normalizeWallet(raw), isLoading: false });
     } catch (e: unknown) {
       set({ error: (e as Error).message, isLoading: false });
     }

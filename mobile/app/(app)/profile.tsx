@@ -29,12 +29,53 @@ export default function ProfileScreen() {
     }, [refreshProfile]),
   );
 
+  // Edit Profile Modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [address, setAddress] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [lga, setLga] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   // Change Password Modal
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+
+  const openEditProfile = () => {
+    setFullName(user?.fullName || '');
+    setAddress(user?.address || '');
+    setStateName(user?.state || '');
+    setLga(user?.lga || '');
+    setShowEditModal(true);
+  };
+
+  const handleSaveProfile = async () => {
+    const payload: Record<string, string> = {};
+    if (fullName.trim().length >= 2) payload.fullName = fullName.trim();
+    if (address.trim()) payload.address = address.trim();
+    if (stateName.trim()) payload.state = stateName.trim();
+    if (lga.trim()) payload.lga = lga.trim();
+
+    if (Object.keys(payload).length === 0) {
+      Alert.alert('Validation', 'Please enter at least your full name (min 2 characters).');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      await api.put(Endpoints.userProfile, payload);
+      await refreshProfile();
+      setShowEditModal(false);
+      Alert.alert('Profile Updated', 'Your profile details have been saved.');
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Could not update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword) {
@@ -121,6 +162,22 @@ export default function ProfileScreen() {
         {/* Security Section */}
         <Text style={styles.sectionHeader}>Security & Account</Text>
         <Card style={styles.menuCard}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={openEditProfile}
+          >
+            <View style={styles.menuIconBox}>
+              <Ionicons name="person-outline" size={20} color={Colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Edit Profile</Text>
+              <Text style={styles.menuSubtitle}>Update your name, address, and location</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textLightSecondary} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/(auth)/setup-pin')}
@@ -214,6 +271,56 @@ export default function ProfileScreen() {
 
         <Text style={styles.versionText}>SaniPay Mobile v1.0.0 • Secure & Encrypted</Text>
       </ScrollView>
+
+      {/* Edit Profile Modal */}
+      <Modal visible={showEditModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Profile</Text>
+              <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                <Ionicons name="close" size={24} color={Colors.textLightSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <Input
+              label="Full Name"
+              placeholder="Enter your full name"
+              value={fullName}
+              onChangeText={setFullName}
+            />
+
+            <Input
+              label="Address"
+              placeholder="Street address"
+              value={address}
+              onChangeText={setAddress}
+            />
+
+            <Input
+              label="State"
+              placeholder="e.g. Lagos"
+              value={stateName}
+              onChangeText={setStateName}
+            />
+
+            <Input
+              label="LGA"
+              placeholder="e.g. Ikeja"
+              value={lga}
+              onChangeText={setLga}
+            />
+
+            <Button
+              title={savingProfile ? 'Saving...' : 'Save Changes'}
+              onPress={handleSaveProfile}
+              loading={savingProfile}
+              disabled={savingProfile}
+              style={{ marginTop: 8 }}
+            />
+          </View>
+        </View>
+      </Modal>
 
       {/* Change Password Modal */}
       <Modal visible={showPasswordModal} animationType="slide" transparent>

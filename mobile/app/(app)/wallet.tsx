@@ -17,18 +17,29 @@ import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors } from '../../src/theme/colors';
 import { useWalletStore } from '../../src/stores/walletStore';
+import { useTransactionsStore } from '../../src/stores/transactionsStore';
 import { api } from '../../src/api/client';
 import { Endpoints } from '../../src/api/endpoints';
+
+interface VerifyPaymentResponse {
+  status: string;
+  reference: string;
+  amountFormatted?: string;
+  message?: string;
+}
 
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 20000];
 
 export default function WalletScreen() {
   const router = useRouter();
   const { wallet, isLoading, fetchWallet } = useWalletStore();
+  const { fetchTransactions } = useTransactionsStore();
 
   const [amount, setAmount] = useState('');
   const [gateway, setGateway] = useState<'PAYSTACK' | 'FLUTTERWAVE'>('PAYSTACK');
   const [funding, setFunding] = useState(false);
+  const [verifyingRef, setVerifyingRef] = useState<string | null>(null);
+  const [pendingRef, setPendingRef] = useState<string | null>(null);
   const [showBalance, setShowBalance] = useState(true);
 
   useFocusEffect(
@@ -36,6 +47,41 @@ export default function WalletScreen() {
       fetchWallet();
     }, [fetchWallet]),
   );
+
+  const verifyFundingReference = async (reference: string) => {
+    setVerifyingRef(reference);
+    try {
+      const verifyRes = await api.get<VerifyPaymentResponse>(
+        `${Endpoints.verifyPayment}/${encodeURIComponent(reference)}`,
+      );
+      await Promise.all([fetchWallet(), fetchTransactions(true)]);
+
+      if (verifyRes.status === 'SUCCESS') {
+        setPendingRef(null);
+        setAmount('');
+        Alert.alert(
+          'Wallet Credited',
+          verifyRes.message ||
+            `${verifyRes.amountFormatted || 'Your payment'} has been added to your wallet.`,
+        );
+      } else {
+        setPendingRef(reference);
+        Alert.alert(
+          'Payment Pending',
+          verifyRes.message ||
+            'Payment has not been confirmed yet. You can tap "Verify Payment" once completed.',
+        );
+      }
+    } catch (err: any) {
+      setPendingRef(reference);
+      Alert.alert(
+        'Verification Pending',
+        err.message || 'Unable to verify payment right now. Tap "Verify Payment" to retry.',
+      );
+    } finally {
+      setVerifyingRef(null);
+    }
+  };
 
   const handleFund = async () => {
     const numericAmount = parseInt(amount, 10);
@@ -62,13 +108,12 @@ export default function WalletScreen() {
 
       const url = res.authorizationUrl || res.checkoutUrl || res.paymentUrl;
       if (url) {
+        setPendingRef(res.reference);
         await WebBrowser.openBrowserAsync(url);
-        // Refresh wallet balance after browser is closed
-        await fetchWallet();
-        Alert.alert('Payment Completed', 'Please check your updated wallet balance.');
+        await verifyFundingReference(res.reference);
       } else {
-        Alert.alert('Notice', 'Funding request initiated. Reference: ' + res.reference);
-        await fetchWallet();
+        setPendingRef(res.reference);
+        await verifyFundingReference(res.reference);
       }
     } catch (err: any) {
       Alert.alert('Funding Failed', err.message || 'Unable to initiate wallet funding.');
@@ -212,12 +257,29 @@ export default function WalletScreen() {
           </View>
 
           <Button
-            title={funding ? 'Redirecting to payment...' : 'Proceed to Checkout'}
+            title={
+              funding
+                ? 'Redirecting to payment...'
+                : verifyingRef
+                  ? 'Verifying payment...'
+                  : 'Proceed to Checkout'
+            }
             onPress={handleFund}
-            loading={funding}
-            disabled={!amount || funding}
+            loading={funding || !!verifyingRef}
+            disabled={!amount || funding || !!verifyingRef}
             style={styles.fundBtn}
           />
+
+          {pendingRef && (
+            <Button
+              title={verifyingRef === pendingRef ? 'Verifying...' : `Verify Payment (${pendingRef.slice(-8)})`}
+              variant="outline"
+              onPress={() => verifyFundingReference(pendingRef)}
+              loading={verifyingRef === pendingRef}
+              disabled={!!verifyingRef}
+              style={styles.verifyBtn}
+            />
+          )}
         </Card>
       </ScrollView>
     </ScreenWrapper>
@@ -361,5 +423,8 @@ const styles = StyleSheet.create({
   },
   fundBtn: {
     marginTop: 4,
+  },
+  verifyBtn: {
+    marginTop: 10,
   },
 });

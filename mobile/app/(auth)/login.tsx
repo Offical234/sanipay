@@ -105,6 +105,13 @@ export default function LoginScreen() {
           }
         />
 
+        <TouchableOpacity
+          onPress={() => router.push('/(auth)/forgot-password')}
+          style={styles.forgotWrap}
+        >
+          <Text style={styles.forgotText}>Forgot Password?</Text>
+        </TouchableOpacity>
+
         <Button
           title="Sign In"
           onPress={handleLogin}
@@ -172,6 +179,8 @@ const styles = StyleSheet.create({
   },
   errorText: { color: Colors.error, fontSize: 13, flex: 1 },
   btn: { marginTop: 8 },
+  forgotWrap: { alignSelf: 'flex-end', marginBottom: 12, marginTop: -4 },
+  forgotText: { color: Colors.primary, fontSize: 13, fontWeight: '600' },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
