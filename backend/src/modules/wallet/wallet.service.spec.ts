@@ -9,12 +9,18 @@ import { WalletService } from './wallet.service';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PaystackAdapter } from '../../providers/payment/paystack.adapter';
+import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter';
+import { MockPaymentAdapter } from '../../providers/payment/mock-payment.adapter';
 import { PaymentGatewayOption } from './dto/wallet.dto';
 
 describe('WalletService', () => {
   let service: WalletService;
   let prisma: any;
   let authService: any;
+  let paystackAdapter: any;
+  let flutterwaveAdapter: any;
+  let mockPaymentAdapter: any;
 
   const mockSenderWallet = {
     id: 'wlt_sender_1',
@@ -82,12 +88,39 @@ describe('WalletService', () => {
       dispatchNotification: jest.fn().mockResolvedValue({ id: 'notif-1' }),
     };
 
+    paystackAdapter = {
+      initializePayment: jest.fn().mockResolvedValue({
+        reference: 'SP_FUND_123',
+        checkoutUrl: 'https://checkout.paystack.com/access_sp_fund_123',
+        accessCode: 'pstk_SP_FUND_123',
+      }),
+    };
+
+    flutterwaveAdapter = {
+      initializePayment: jest.fn().mockResolvedValue({
+        reference: 'SP_FUND_456',
+        checkoutUrl: 'https://checkout.flutterwave.com/v3/hosted/pay/sp_fund_456',
+        accessCode: 'flw_SP_FUND_456',
+      }),
+    };
+
+    mockPaymentAdapter = {
+      initializePayment: jest.fn().mockResolvedValue({
+        reference: 'SP_FUND_789',
+        checkoutUrl: 'https://checkout.sanipay.ng/mock?reference=SP_FUND_789',
+        accessCode: 'MOCK_ACCESS_789',
+      }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WalletService,
         { provide: PrismaService, useValue: prisma },
         { provide: AuthService, useValue: authService },
         { provide: NotificationsService, useValue: mockNotificationsService },
+        { provide: PaystackAdapter, useValue: paystackAdapter },
+        { provide: FlutterwaveAdapter, useValue: flutterwaveAdapter },
+        { provide: MockPaymentAdapter, useValue: mockPaymentAdapter },
       ],
     }).compile();
 
@@ -201,8 +234,12 @@ describe('WalletService', () => {
   });
 
   describe('initializeFunding', () => {
-    it('should generate reference and return checkout parameters', async () => {
+    it('should delegate Paystack checkout initialization to PaystackAdapter', async () => {
       prisma.transaction.findUnique.mockResolvedValue(null);
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'sender@example.com',
+        profile: { fullName: 'Sender User' },
+      });
       prisma.transaction.create.mockResolvedValue({
         id: 'tx_fund_1',
         reference: 'SP_FUND_123',
@@ -215,9 +252,40 @@ describe('WalletService', () => {
         gateway: PaymentGatewayOption.PAYSTACK,
       });
 
-      expect(res.reference).toBeDefined();
-      expect(res.authorizationUrl).toBeDefined();
+      expect(paystackAdapter.initializePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reference: 'SP_FUND_123',
+          amountKobo: 100000n,
+          email: 'sender@example.com',
+        }),
+      );
+      expect(res.reference).toBe('SP_FUND_123');
+      expect(res.authorizationUrl).toBe('https://checkout.paystack.com/access_sp_fund_123');
+      expect(res.accessCode).toBe('pstk_SP_FUND_123');
       expect(res.gateway).toBe(PaymentGatewayOption.PAYSTACK);
+    });
+
+    it('should delegate Flutterwave checkout initialization to FlutterwaveAdapter', async () => {
+      prisma.transaction.findUnique.mockResolvedValue(null);
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'sender@example.com',
+        profile: { fullName: 'Sender User' },
+      });
+      prisma.transaction.create.mockResolvedValue({
+        id: 'tx_fund_2',
+        reference: 'SP_FUND_456',
+        amountKobo: 250000n,
+        providerName: PaymentGatewayOption.FLUTTERWAVE,
+      });
+
+      const res = await service.initializeFunding('usr_sender_1', {
+        amountKobo: 250000,
+        gateway: PaymentGatewayOption.FLUTTERWAVE,
+      });
+
+      expect(flutterwaveAdapter.initializePayment).toHaveBeenCalledTimes(1);
+      expect(res.authorizationUrl).toContain('flutterwave.com');
+      expect(res.gateway).toBe(PaymentGatewayOption.FLUTTERWAVE);
     });
   });
 

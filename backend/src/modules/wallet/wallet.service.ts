@@ -9,8 +9,13 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PaystackAdapter } from '../../providers/payment/paystack.adapter';
+import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter';
+import { MockPaymentAdapter } from '../../providers/payment/mock-payment.adapter';
+import { IPaymentGateway } from '../../providers/payment/payment.interface';
 import {
   FundWalletDto,
+  PaymentGatewayOption,
   TransferFundsDto,
   WalletHistoryQueryDto,
 } from './dto/wallet.dto';
@@ -23,6 +28,9 @@ export class WalletService {
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly notificationsService: NotificationsService,
+    private readonly paystackAdapter: PaystackAdapter,
+    private readonly flutterwaveAdapter: FlutterwaveAdapter,
+    private readonly mockPaymentAdapter: MockPaymentAdapter,
   ) {}
 
   // ──────────────────────────── GET WALLET BALANCE ─────────────────────────
@@ -225,18 +233,42 @@ export class WalletService {
       },
     });
 
-    // In a production environment with active Paystack keys, this calls Paystack API.
-    // For sandbox / mock mode, return standard checkout authorization envelope.
-    const checkoutUrl =
-      gateway === 'MOCK'
-        ? `https://checkout.sanipay.ng/mock?reference=${reference}&amount=${amountKobo}`
-        : `https://checkout.paystack.com/access_${reference.toLowerCase()}`;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        profile: { select: { fullName: true } },
+      },
+    });
+
+    const adapterMap: Record<PaymentGatewayOption, IPaymentGateway> = {
+      [PaymentGatewayOption.PAYSTACK]: this.paystackAdapter,
+      [PaymentGatewayOption.FLUTTERWAVE]: this.flutterwaveAdapter,
+      [PaymentGatewayOption.MOCK]: this.mockPaymentAdapter,
+    };
+    const adapter = adapterMap[gateway];
+    if (!adapter) {
+      throw new BadRequestException(`Unsupported payment gateway: ${gateway}`);
+    }
+
+    const initResult = await adapter.initializePayment({
+      reference: transaction.reference,
+      amountKobo: amountBigInt,
+      email: user?.email || `${userId}@sanipay.ng`,
+      customerName: user?.profile?.fullName || undefined,
+      metadata: {
+        userId,
+        transactionId: transaction.id,
+        gateway,
+      },
+    });
 
     return {
       message: 'Funding checkout initialized successfully',
       reference: transaction.reference,
       amountKobo: transaction.amountKobo.toString(),
-      authorizationUrl: checkoutUrl,
+      authorizationUrl: initResult.checkoutUrl,
+      accessCode: initResult.accessCode,
       gateway,
       currency: 'NGN',
     };
