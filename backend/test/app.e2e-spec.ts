@@ -96,6 +96,7 @@ describe('SaniPay Backend API (e2e)', () => {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(1),
       create: jest.fn(),
       update: jest.fn(),
     },
@@ -121,6 +122,7 @@ describe('SaniPay Backend API (e2e)', () => {
     wallet: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { balanceKobo: 500000n } }),
     },
     walletTransaction: {
       create: jest.fn().mockResolvedValue({ id: 'wtx_1' }),
@@ -133,6 +135,8 @@ describe('SaniPay Backend API (e2e)', () => {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { netAmountKobo: 0n } }),
+      groupBy: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue({}),
     },
     notification: {
@@ -361,7 +365,7 @@ describe('SaniPay Backend API (e2e)', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.success).toBe(true);
-        expect(res.body.data.totalUsers).toBeDefined();
+        expect(res.body.data.users.total).toBeDefined();
       });
   });
 
