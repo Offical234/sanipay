@@ -75,4 +75,5 @@ export const Endpoints = {
   notifications: '/notifications',
   notificationsUnreadCount: '/notifications/unread-count',
   readAllNotifications: '/notifications/read-all',
+  registerPushToken: '/notifications/push-token',
 };
