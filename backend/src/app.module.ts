@@ -20,6 +20,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { SupportModule } from './modules/support/support.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { ProvidersModule } from './modules/providers/providers.module';
+import { ExamPinsModule } from './modules/exam-pins/exam-pins.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ProvidersModule } from './modules/providers/providers.module';
     SupportModule,
     AdminModule,
     ProvidersModule,
+    ExamPinsModule,
   ],
   providers: [
     // Apply JwtAuthGuard globally — routes must explicitly use @Public() to bypass

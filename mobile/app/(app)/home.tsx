@@ -29,6 +29,7 @@ const SERVICES: ServiceItem[] = [
   { title: 'Data Bundle', icon: 'wifi-outline', color: Colors.secondary, route: '/(app)/data' },
   { title: 'Electricity', icon: 'flash-outline', color: Colors.warning, route: '/(app)/electricity' },
   { title: 'Cable TV', icon: 'tv-outline', color: Colors.accent, route: '/(app)/cable' },
+  { title: 'Exam PINs', icon: 'school-outline', color: Colors.success, route: '/(app)/exam-pins' },
 ];
 
 export default function HomeScreen() {

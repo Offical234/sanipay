@@ -34,6 +34,7 @@ enum TransactionType {
   DATA
   ELECTRICITY
   CABLE_TV
+  EXAM_PIN
   WALLET_FUNDING
   WALLET_TRANSFER
   REFERRAL_BONUS
@@ -269,6 +270,21 @@ model VirtualAccount {
 
   @@index([userId])
   @@map("virtual_accounts")
+}
+
+model ExamPin {
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique @db.VarChar(30)
+  name             String   @db.VarChar(150)
+  description      String?  @db.Text
+  costPriceKobo    BigInt   @map("cost_price_kobo")
+  sellingPriceKobo BigInt   @map("selling_price_kobo")
+  stockAvailable   Int      @default(0) @map("stock_available")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("exam_pins")
 }
 
 // -------------------------------------------------------------

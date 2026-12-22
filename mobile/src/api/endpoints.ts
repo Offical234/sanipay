@@ -57,6 +57,10 @@ export const Endpoints = {
   verifySmartcard: '/cable/smartcard/verify',
   payCable: '/cable/pay',
 
+  // VTU: Exam Pins
+  examPins: '/exam-pins',
+  purchaseExamPin: '/exam-pins/purchase',
+
   // Transactions
   transactions: '/transactions',
   transactionSummary: '/transactions/summary',

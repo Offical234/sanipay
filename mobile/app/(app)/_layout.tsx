@@ -54,6 +54,7 @@ export default function AppLayout() {
       <Tabs.Screen name="data" options={{ href: null }} />
       <Tabs.Screen name="electricity" options={{ href: null }} />
       <Tabs.Screen name="cable" options={{ href: null }} />
+      <Tabs.Screen name="exam-pins" options={{ href: null }} />
       <Tabs.Screen name="referral" options={{ href: null }} />
       <Tabs.Screen name="support" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
