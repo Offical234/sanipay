@@ -64,6 +64,11 @@ describe('SaniPay Backend API (e2e)', () => {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
     },
+    examPin: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue({}),
+    },
     airtimeTransaction: {
       create: jest.fn().mockResolvedValue({ id: 'atx_1' }),
       update: jest.fn().mockResolvedValue({}),
@@ -1378,6 +1383,66 @@ describe('SaniPay Backend API (e2e)', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.senderType).toBe('USER');
+    });
+  });
+
+  // ──────────────────────────── EXAM PINS (E2E) ───────────────────────────
+
+  describe('Exam PINs (e2e)', () => {
+    const mockExamPin = {
+      id: 'exam-waec-e2e',
+      code: 'WAEC',
+      name: 'WAEC Result Checker PIN',
+      description: 'Official WAEC result checker e-PIN',
+      costPriceKobo: 340000n,
+      sellingPriceKobo: 360000n,
+      stockAvailable: 20,
+      isActive: true,
+    };
+
+    it('/api/v1/exam-pins (GET) should list active exam PIN packages publicly', async () => {
+      mockPrismaService.examPin.findMany.mockResolvedValue([mockExamPin]);
+
+      const res = await request(app.getHttpServer())
+        .get(`/${API_PREFIX}/exam-pins`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.length).toBe(1);
+      expect(res.body.data[0].code).toBe('WAEC');
+      expect(res.body.data[0].sellingPriceFormatted).toBe('₦3,600.00');
+    });
+
+    it('/api/v1/exam-pins/purchase (POST) should purchase exam PIN and debit wallet', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockCustomerUser);
+      mockPrismaService.transaction.findUnique.mockResolvedValue(null);
+      mockPrismaService.examPin.findFirst.mockResolvedValue(mockExamPin);
+      mockPrismaService.wallet.findUnique.mockResolvedValue({
+        id: 'wlt_customer_1',
+        userId: mockCustomerUser.id,
+        balanceKobo: 1000000n,
+        isLocked: false,
+      });
+      mockPrismaService.wallet.update.mockResolvedValue({});
+      mockPrismaService.transaction.create.mockResolvedValue({
+        id: 'tx_exm_e2e',
+        reference: 'SP_EXM_E2E_1',
+      });
+
+      const res = await request(app.getHttpServer())
+        .post(`/${API_PREFIX}/exam-pins/purchase`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          examCodeOrId: 'WAEC',
+          quantity: 1,
+          pin: '1234',
+          idempotencyKey: 'exm_idem_e2e_1',
+        })
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.examCode).toBe('WAEC');
+      expect(res.body.data.pins.length).toBe(1);
     });
   });
 });

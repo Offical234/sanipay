@@ -18,7 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
 import { NotificationsService } from './notifications.service';
-import { NotificationQueryDto, BroadcastNotificationDto } from './dto/notification.dto';
+import { NotificationQueryDto, BroadcastNotificationDto, RegisterPushTokenDto } from './dto/notification.dto';
 
 @ApiTags('Notifications & Inbox')
 @ApiBearerAuth()
@@ -63,6 +63,17 @@ export class NotificationsController {
     @Param('id') id: string,
   ) {
     return this.notificationsService.markAsRead(user.id, id);
+  }
+
+  @Post('push-token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Register Expo push notification token for the authenticated user' })
+  @ApiResponse({ status: 200, description: 'Push token registered successfully' })
+  async registerPushToken(
+    @CurrentUser() user: any,
+    @Body() dto: RegisterPushTokenDto,
+  ) {
+    return this.notificationsService.registerPushToken(user.id, dto.token);
   }
 
   @Post('broadcast')

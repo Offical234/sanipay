@@ -12,6 +12,7 @@ import { PAYMENT_GATEWAY } from '../../providers/payment/payment-gateway.token';
 import { MockPaymentAdapter } from '../../providers/payment/mock-payment.adapter';
 import { PaystackAdapter } from '../../providers/payment/paystack.adapter';
 import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter';
+import { KudaAdapter } from '../../providers/payment/kuda.adapter';
 
 /**
  * ProvidersModule — Global provider registry for all external service adapters.
@@ -68,6 +69,7 @@ import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter'
     MockPaymentAdapter,
     PaystackAdapter,
     FlutterwaveAdapter,
+    KudaAdapter,
 
     // ── Active Payment Gateway — selected from DEFAULT_PAYMENT_GATEWAY env var
     {
@@ -106,6 +108,7 @@ import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter'
     MockPaymentAdapter,
     PaystackAdapter,
     FlutterwaveAdapter,
+    KudaAdapter,
   ],
 })
 export class ProvidersModule {}

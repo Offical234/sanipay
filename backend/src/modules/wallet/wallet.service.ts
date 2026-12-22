@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PaystackAdapter } from '../../providers/payment/paystack.adapter';
 import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter';
 import { MockPaymentAdapter } from '../../providers/payment/mock-payment.adapter';
+import { KudaAdapter } from '../../providers/payment/kuda.adapter';
 import { IPaymentGateway } from '../../providers/payment/payment.interface';
 import {
   FundWalletDto,
@@ -32,6 +33,7 @@ export class WalletService {
     private readonly paystackAdapter: PaystackAdapter,
     private readonly flutterwaveAdapter: FlutterwaveAdapter,
     private readonly mockPaymentAdapter: MockPaymentAdapter,
+    private readonly kudaAdapter: KudaAdapter,
   ) {}
 
   // ──────────────────────────── GET WALLET BALANCE ─────────────────────────
@@ -312,14 +314,23 @@ export class WalletService {
     const firstName = parts[0] || 'SaniPay';
     const lastName = parts.slice(1).join(' ') || 'Customer';
 
-    const generated = await this.paystackAdapter.createDedicatedVirtualAccount({
-      userId,
-      email: user.email,
-      firstName,
-      lastName,
-      phone: user.phone,
-      preferredBank,
-    });
+    const generated =
+      preferredBank === VirtualAccountBankOption.KUDA_BANK
+        ? await this.kudaAdapter.createVirtualAccount({
+            userId,
+            email: user.email,
+            firstName,
+            lastName,
+            phone: user.phone,
+          })
+        : await this.paystackAdapter.createDedicatedVirtualAccount({
+            userId,
+            email: user.email,
+            firstName,
+            lastName,
+            phone: user.phone,
+            preferredBank,
+          });
 
     const created = await this.prisma.virtualAccount.create({
       data: {

@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PaystackAdapter } from '../../providers/payment/paystack.adapter';
 import { FlutterwaveAdapter } from '../../providers/payment/flutterwave.adapter';
 import { MockPaymentAdapter } from '../../providers/payment/mock-payment.adapter';
+import { KudaAdapter } from '../../providers/payment/kuda.adapter';
 import { PaymentGatewayOption } from './dto/wallet.dto';
 
 describe('WalletService', () => {
@@ -132,6 +133,18 @@ describe('WalletService', () => {
         { provide: PaystackAdapter, useValue: paystackAdapter },
         { provide: FlutterwaveAdapter, useValue: flutterwaveAdapter },
         { provide: MockPaymentAdapter, useValue: mockPaymentAdapter },
+        {
+          provide: KudaAdapter,
+          useValue: {
+            createVirtualAccount: jest.fn().mockResolvedValue({
+              accountNumber: '2012345678',
+              accountName: 'SANIPAY / SENDER USER',
+              bankName: 'Kuda Bank',
+              bankSlug: 'kuda-bank',
+              providerReference: 'DVA_KUDA_2012345678',
+            }),
+          },
+        },
       ],
     }).compile();
 

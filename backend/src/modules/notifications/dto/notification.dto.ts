@@ -65,3 +65,14 @@ export class BroadcastNotificationDto {
   @IsOptional()
   metadata?: Record<string, any>;
 }
+
+export class RegisterPushTokenDto {
+  @ApiProperty({
+    example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]',
+    description: 'Expo Push Token from mobile device',
+  })
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(255)
+  token: string;
+}

@@ -19,8 +19,44 @@ export interface DispatchNotificationParams {
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
+  private readonly pushTokens = new Map<string, string>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  registerPushToken(userId: string, token: string) {
+    this.pushTokens.set(userId, token.trim());
+    this.logger.debug(`Registered Expo push token for user ${userId}`);
+    return {
+      message: 'Push token registered successfully',
+      data: { userId, registered: true },
+    };
+  }
+
+  private async sendExpoPush(tokens: string[], title: string, body: string, data?: Record<string, any>) {
+    const valid = tokens.filter((t) => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken['));
+    if (valid.length === 0) return;
+
+    try {
+      await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(
+          valid.map((to) => ({
+            to,
+            sound: 'default',
+            title,
+            body,
+            data,
+          })),
+        ),
+      });
+    } catch (error: any) {
+      this.logger.warn(`Expo push dispatch failed: ${error.message}`);
+    }
+  }
 
   // ────────────────────────── INBOX / QUERY ────────────────────────────────
 
@@ -149,6 +185,11 @@ export class NotificationsService {
         `Notification dispatched to user ${params.userId}: [${params.type ?? 'TRANSACTION'}] ${params.title}`,
       );
 
+      const pushToken = this.pushTokens.get(params.userId);
+      if (pushToken) {
+        void this.sendExpoPush([pushToken], params.title, params.message, params.metadata);
+      }
+
       return notification;
     } catch (error) {
       // Non-critical: do not bubble up notification failures to interrupt main flow
@@ -191,6 +232,13 @@ export class NotificationsService {
     this.logger.log(
       `Admin broadcast dispatched to ${result.count} users: [${dto.type ?? 'SYSTEM'}] ${dto.title}`,
     );
+
+    const tokens = activeUsers
+      .map((u) => this.pushTokens.get(u.id))
+      .filter((t): t is string => Boolean(t));
+    if (tokens.length > 0) {
+      void this.sendExpoPush(tokens, dto.title, dto.message, dto.metadata);
+    }
 
     return {
       message: `System notification broadcast to ${result.count} active users`,
