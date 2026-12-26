@@ -1,9 +1,11 @@
-  # SaniPay — Backend Project Setup Specification
+# SaniPay — Backend Project Setup Specification
+
 ## Phase 4: NestJS Modular API Architecture & Middleware
 
 ---
 
 ### Document Overview
+
 - **Project Name:** SaniPay
 - **Phase:** Phase 4 — Backend Project Setup
 - **Framework:** NestJS (`v11.x`) + TypeScript (`v5.x`) + Express
@@ -17,7 +19,7 @@
 
 The backend implements a modular, domain-driven structure registered in [`backend/src/app.module.ts`](file:///c:/xampp/htdocs/data%20station/backend/src/app.module.ts):
 
-```
+```text
 backend/src/
 ├── app.module.ts                        # Root module aggregating all domain slices
 ├── main.ts                              # Bootstrap, Helmet, CORS, Swagger, Pipes, Filters
@@ -51,6 +53,7 @@ backend/src/
 ## 2. Global Middleware & Security Pipeline
 
 Order of execution for every incoming HTTP request:
+
 1. **Helmet Middleware:** Sets secure HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Strict-Transport-Security`).
 2. **CORS:** Controlled origins with allowed HTTP methods (`GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS`) and credentials.
 3. **Global Prefix:** All REST routes prefixed with `/api/v1` (excluding Swagger docs at `/api/docs`).
@@ -71,6 +74,7 @@ Order of execution for every incoming HTTP request:
 ## 3. OpenAPI / Swagger 3.0 Integration
 
 Interactive documentation is automatically generated from controller decorators and DTOs:
+
 - **URL:** `http://localhost:3000/api/docs`
 - **Authentication Scheme:** JWT Bearer Authentication (`bearerAuth`).
 - **Exportable Spec:** Accessible via `/api/docs-json`.
@@ -80,6 +84,7 @@ Interactive documentation is automatically generated from controller decorators 
 ## 4. Production Docker Configuration
 
 Created multi-stage Docker build in [`docker/Dockerfile.backend`](file:///c:/xampp/htdocs/data%20station/docker/Dockerfile.backend):
+
 - Stage 1: Dependency resolution and Prisma client generation.
 - Stage 2: NestJS build compilation (`nest build`).
 - Stage 3: Minimal runtime image running production bundle as non-root user.
